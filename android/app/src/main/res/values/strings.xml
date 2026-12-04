@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Markethub</string>
+    <string name="title_activity_main">Markethub</string>
+    <string name="package_name">com.markethub.app</string>
+    <string name="custom_url_scheme">com.markethub.app</string>
+</resources>

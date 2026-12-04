@@ -1,0 +1,39 @@
+services:
+  - type: web
+    name: markethub-api
+    runtime: docker
+    region: virginia
+    plan: 1c-2g
+    healthCheckPath: /api/health
+    disk:
+      name: markethub-uploads
+      mountPath: /app/data/uploads
+      sizeGB: 5
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: TRUST_PROXY
+        value: "1"
+      - key: PG_POOL_MAX
+        value: "10"
+      - key: MARKETHUB_UPLOAD_DIR
+        value: /app/data/uploads
+      - key: MARKETHUB_SUPABASE_PROJECT_REF
+        value: rmmpadzgkuizshobvshl
+      - key: MARKETHUB_RUNTIME_DATABASE_URL
+        sync: false
+      - key: MESSAGE_ENCRYPTION_KEY
+        sync: false
+      - key: APP_ORIGINS
+        value: capacitor://localhost
+      - key: PUBLIC_APP_URL
+        fromService:
+          name: markethub-api
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_FROM_EMAIL
+        sync: false

@@ -1,0 +1,370 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowLeft, ArrowRight, Camera, Check, Clock3, Heart, ImagePlus, Video,
+  MapPin, MessageCircle, Plus, Send, Settings, Share2, ShoppingBag,
+  Sparkles, Store, Users, X,
+} from 'lucide-react';
+
+const apiBase = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+const MAX_VIDEO_BYTES = 25_000_000;
+const MAX_VIDEO_SECONDS = 120;
+
+function imageSource(image) {
+  if (!image) return '';
+  return image.startsWith('http') ? image : `${apiBase}${image}`;
+}
+
+function timeAgo(value) {
+  const timestamp = Date.parse(value);
+  if (!Number.isFinite(timestamp)) return 'à l’instant';
+  const minutes = Math.max(1, Math.floor((Date.now() - timestamp) / 60000));
+  if (minutes < 60) return `il y a ${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `il y a ${hours} h`;
+  return `il y a ${Math.floor(hours / 24)} j`;
+}
+
+function normalizeComment(comment) {
+  if (!comment || typeof comment !== 'object') return null;
+  return {
+    id: String(comment.id || `${comment.userId || 'member'}-${comment.createdAt || Date.now()}`),
+    author: typeof comment.author === 'string' && comment.author.trim() ? comment.author.trim() : 'Membre',
+    text: typeof comment.text === 'string' ? comment.text : '',
+    createdAt: comment.createdAt || '',
+  };
+}
+
+function photoToDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+export default function SocialFeed({ api, user, following = [], onRequireAccount, onOpenProfile, onChangeAccountType, onOpenSettings, onFollow, onMessageUser, onMarket, onMessages, actionIntent, onActionHandled, refreshKey = 0 }) {
+  const [posts, setPosts] = useState([]);
+  const [stories, setStories] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [feedError, setFeedError] = useState('');
+  const [postOpen, setPostOpen] = useState(false);
+  const [storyOpen, setStoryOpen] = useState(false);
+  const [selectedStory, setSelectedStory] = useState(null);
+  const [selectedProfile, setSelectedProfile] = useState(null);
+  const [activeFilter, setActiveFilter] = useState('Pour toi');
+  const [commentsOpen, setCommentsOpen] = useState('');
+  const [commentsByPost, setCommentsByPost] = useState({});
+  const [commentsLoading, setCommentsLoading] = useState({});
+  const [commentsErrors, setCommentsErrors] = useState({});
+  const [commentSubmitting, setCommentSubmitting] = useState(false);
+  const [commentDraft, setCommentDraft] = useState('');
+  const [composerCaption, setComposerCaption] = useState('');
+  const [storyCaption, setStoryCaption] = useState('');
+  const [imageData, setImageData] = useState('');
+  const [imagePreview, setImagePreview] = useState('');
+  const [videoData, setVideoData] = useState('');
+  const [videoPreview, setVideoPreview] = useState('');
+  const [composerError, setComposerError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+
+  async function loadFeed() {
+    setLoading(true);
+    try {
+      const [feed, activeStories] = await Promise.all([api('/feed'), api('/stories')]);
+      setPosts(feed.posts || []);
+      setStories(activeStories.stories || []);
+      setFeedError('');
+    } catch (error) {
+      setFeedError(error.message || 'Le fil ne peut pas être chargé pour le moment.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => { loadFeed(); }, [refreshKey]);
+
+  useEffect(() => {
+    if (loading || !posts.length || !window.location.hash.startsWith('#post-')) return;
+    const target = document.getElementById(window.location.hash.slice(1));
+    if (target) window.requestAnimationFrame(() => target.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }, [loading, posts.length]);
+
+  useEffect(() => {
+    if (!actionIntent) return;
+    if (actionIntent.type === 'post') setPostOpen(true);
+    if (actionIntent.type === 'story') setStoryOpen(true);
+    if (actionIntent.type === 'profile') {
+      const profile = actionIntent.profile || user;
+      setSelectedProfile(profile ? { id: profile.id, displayName: profile.displayName, country: profile.country } : null);
+    }
+    if (actionIntent.type === 'home-feed') {
+      setSelectedProfile(null);
+      setActiveFilter('Pour toi');
+      setCommentsOpen('');
+    }
+    if (actionIntent.type === 'following-feed') { setSelectedProfile(null); setActiveFilter('Abonnements'); }
+    if (actionIntent.type === 'feed-comments') {
+      setCommentsOpen(actionIntent.postId);
+      void loadComments(actionIntent.postId);
+    }
+    onActionHandled?.();
+  }, [actionIntent]);
+
+  const visiblePosts = useMemo(() => posts.filter((post) => {
+    if (selectedProfile) return post.userId === selectedProfile.id;
+    if (activeFilter === 'Abonnements' && following.length) return following.includes(post.userId) || post.userId === user?.id;
+    if (activeFilter === 'Abonnements') return post.userId === user?.id;
+    return true;
+  }), [posts, selectedProfile, activeFilter, following, user]);
+
+  async function toggleLike(post) {
+    if (!user) return onRequireAccount('login', { type: 'feed-like', postId: post.id });
+    try {
+      const result = await api(`/posts/${encodeURIComponent(post.id)}/like`, { method: post.likedByMe ? 'DELETE' : 'POST' });
+      setPosts((current) => current.map((item) => item.id === post.id ? { ...item, likedByMe: result.liked, likeCount: result.likeCount } : item));
+    } catch (error) { setNotice(error.message); }
+  }
+
+  async function loadComments(postId) {
+    setCommentsLoading((current) => ({ ...current, [postId]: true }));
+    setCommentsErrors((current) => ({ ...current, [postId]: '' }));
+    try {
+      const result = await api(`/posts/${encodeURIComponent(postId)}/comments`);
+      const nextComments = Array.isArray(result.comments)
+        ? result.comments.map(normalizeComment).filter(Boolean)
+        : [];
+      setCommentsByPost((current) => ({ ...current, [postId]: nextComments }));
+    } catch (error) {
+      setCommentsErrors((current) => ({ ...current, [postId]: error.message || 'Les commentaires ne peuvent pas être chargés.' }));
+    } finally {
+      setCommentsLoading((current) => ({ ...current, [postId]: false }));
+    }
+  }
+
+  async function openComments(post) {
+    if (commentsOpen === post.id) return setCommentsOpen('');
+    setCommentsOpen(post.id);
+    await loadComments(post.id);
+  }
+
+  async function submitComment(event, postId) {
+    event.preventDefault();
+    if (!user) return onRequireAccount('login', { type: 'feed-comments', postId });
+    const text = commentDraft.trim();
+    if (!text || commentSubmitting) return;
+    setCommentSubmitting(true);
+    setCommentsErrors((current) => ({ ...current, [postId]: '' }));
+    try {
+      const result = await api(`/posts/${encodeURIComponent(postId)}/comments`, { method: 'POST', body: { text } });
+      const savedComment = normalizeComment(result.comment);
+      if (!savedComment) throw new Error('Le commentaire n’a pas pu être confirmé. Réessaie.');
+      setCommentsByPost((current) => ({
+        ...current,
+        [postId]: [...(current[postId] || []), savedComment],
+      }));
+      setPosts((current) => current.map((post) => post.id === postId
+        ? { ...post, commentCount: (Number(post.commentCount) || 0) + 1 }
+        : post));
+      setCommentDraft('');
+    } catch (error) {
+      setCommentsErrors((current) => ({ ...current, [postId]: error.message || 'Le commentaire n’a pas pu être publié.' }));
+    } finally {
+      setCommentSubmitting(false);
+    }
+  }
+
+  async function sharePost(post) {
+    const shareUrl = `${window.location.origin}/#post-${encodeURIComponent(post.id)}`;
+    try {
+      if (navigator.share) await navigator.share({ title: `Publication de ${post.author}`, text: post.caption, url: shareUrl });
+      else if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+        setNotice('Lien copié. Tu peux le partager.');
+        window.setTimeout(() => setNotice(''), 2600);
+      } else setNotice('Le partage n’est pas disponible sur cet appareil.');
+    } catch (error) {
+      if (error?.name !== 'AbortError') setNotice('Le partage n’a pas abouti.');
+    }
+  }
+
+  function resetComposer() {
+    setPostOpen(false);
+    setStoryOpen(false);
+    setComposerCaption('');
+    setStoryCaption('');
+    setImageData('');
+    setImagePreview('');
+    setVideoData('');
+    setVideoPreview('');
+    setComposerError('');
+  }
+
+  async function chooseImage(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2_000_000) {
+      setComposerError('Choisis une photo de moins de 2 Mo.');
+      event.target.value = '';
+      return;
+    }
+    setComposerError('');
+    setVideoData('');
+    setVideoPreview('');
+    setImagePreview(URL.createObjectURL(file));
+    try { setImageData(await photoToDataUrl(file)); }
+    catch { setComposerError('Cette photo ne peut pas être lue. Essaie un autre fichier.'); }
+  }
+
+  async function chooseVideo(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    event.target.value = '';
+    if (file.type !== 'video/mp4' || !file.name.toLowerCase().endsWith('.mp4')) {
+      setComposerError('Choisis une vidéo MP4.');
+      return;
+    }
+    if (file.size > MAX_VIDEO_BYTES) {
+      setComposerError('La vidéo doit peser au maximum 25 Mo.');
+      return;
+    }
+    const objectUrl = URL.createObjectURL(file);
+    const metadata = document.createElement('video');
+    metadata.preload = 'metadata';
+    metadata.onloadedmetadata = async () => {
+      URL.revokeObjectURL(objectUrl);
+      if (!Number.isFinite(metadata.duration) || metadata.duration <= 0 || metadata.duration > MAX_VIDEO_SECONDS) {
+        setComposerError('La vidéo doit durer au maximum 2 minutes.');
+        return;
+      }
+      setComposerError('');
+      setImageData('');
+      setImagePreview('');
+      setVideoPreview(URL.createObjectURL(file));
+      try { setVideoData(await photoToDataUrl(file)); }
+      catch { setComposerError('Cette vidéo ne peut pas être lue. Essaie un autre fichier.'); }
+    };
+    metadata.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      setComposerError('Impossible de lire cette vidéo MP4.');
+    };
+    metadata.src = objectUrl;
+  }
+
+  async function publishPost(event) {
+    event.preventDefault();
+    if (!user) return onRequireAccount('register', { type: 'post' });
+    if (!composerCaption.trim() && !imageData && !videoData) return setComposerError('Ajoute un texte, une photo ou une vidéo à ta publication.');
+    setBusy(true);
+    setComposerError('');
+    try {
+      const result = await api('/posts', { method: 'POST', body: { caption: composerCaption, imageDataUrl: imageData, videoDataUrl: videoData } });
+      setPosts((current) => [result.post, ...current]);
+      resetComposer();
+      setNotice('Ta publication est en ligne.');
+      window.setTimeout(() => setNotice(''), 2600);
+    } catch (error) { setComposerError(error.message); }
+    finally { setBusy(false); }
+  }
+
+  async function publishStory(event) {
+    event.preventDefault();
+    if (!user) return onRequireAccount('register', { type: 'story' });
+    if (!imageData) return setComposerError('Ajoute une photo pour créer ta story.');
+    setBusy(true);
+    setComposerError('');
+    try {
+      const result = await api('/stories', { method: 'POST', body: { caption: storyCaption, imageDataUrl: imageData } });
+      setStories((current) => [result.story, ...current]);
+      resetComposer();
+      setNotice('Ta story restera visible pendant 24 heures.');
+      window.setTimeout(() => setNotice(''), 3000);
+    } catch (error) { setComposerError(error.message); }
+    finally { setBusy(false); }
+  }
+
+  async function openProfile(profile) {
+    setSelectedProfile(profile);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function requestProfile() {
+    if (onOpenProfile) return void onOpenProfile();
+    if (!user) return onRequireAccount('login', { type: 'profile' });
+    void openProfile({ id: user.id, displayName: user.displayName, country: user.country });
+  }
+
+  return (
+    <main className="social-page" id="top">
+      <div className="social-layout">
+        <aside className="social-side-nav" aria-label="Navigation du fil">
+          <button className={!selectedProfile && activeFilter === 'Pour toi' ? 'is-active' : ''} onClick={() => { setSelectedProfile(null); setActiveFilter('Pour toi'); }}><Sparkles size={18} /> Pour toi</button>
+          <button className={activeFilter === 'Abonnements' ? 'is-active' : ''} onClick={() => { if (!user) return onRequireAccount('login', { type: 'following-feed' }); setSelectedProfile(null); setActiveFilter('Abonnements'); }}><Users size={18} /> Abonnements</button>
+          <button onClick={onMarket}><ShoppingBag size={18} /> Le marché</button>
+          <button onClick={onMessages}><MessageCircle size={18} /> Messages</button>
+          <button onClick={requestProfile}><Store size={18} /> Mon espace</button>
+          <button className="social-side-publish" onClick={() => user ? setPostOpen(true) : onRequireAccount('register', { type: 'post' })}><Plus size={18} /> Créer</button>
+          <div className="social-side-foot"><strong>Markethub</strong><span>Les idées voyagent.</span></div>
+        </aside>
+
+        <section className="social-timeline" aria-label={selectedProfile ? `Publications de ${selectedProfile.displayName}` : 'Fil d’actualité'}>
+          {selectedProfile && <div className="profile-banner"><button aria-label="Retour au fil" onClick={() => setSelectedProfile(null)}><ArrowLeft size={18} /></button><div className="profile-avatar">{selectedProfile.displayName?.slice(0, 1) || 'M'}</div><div className="profile-banner-copy"><h1>{selectedProfile.displayName}</h1><p><MapPin size={13} /> {selectedProfile.country || 'Communauté Markethub'} · {posts.filter((post) => post.userId === selectedProfile.id).length} publications</p>{selectedProfile.id === user?.id && <span className="profile-role">{user.accountType === 'seller' ? 'Compte vendeur' : 'Utilisateur normal'}</span>}</div><div className="profile-banner-actions">{selectedProfile.id === user?.id ? <><button className="button button-outline" onClick={onChangeAccountType}>Type de compte</button><button className="button button-outline profile-settings-button" onClick={onOpenSettings}><Settings size={15} /> Paramètres</button></> : <><button className="button button-outline" onClick={() => onFollow?.({ sellerId: selectedProfile.id, seller: selectedProfile.displayName })}>{following.includes(selectedProfile.id) ? 'Suivi' : 'Suivre'}</button>{user && following.includes(selectedProfile.id) && <button className="button button-dark" onClick={() => onMessageUser?.({ id: selectedProfile.id, displayName: selectedProfile.displayName })}><MessageCircle size={15} /> Écrire</button>}</>}</div></div>}
+
+          {!selectedProfile && <>
+            <section className="stories-panel" aria-label="Stories">
+              <div className="feed-section-heading"><div><span className="section-kicker">LES MOMENTS DU JOUR</span><h1>Stories <span>des boutiques</span></h1></div><span className="story-lifetime"><Clock3 size={13} /> 24 h</span></div>
+              <div className="stories-strip">
+                <button className="story-card story-own" onClick={() => user ? setStoryOpen(true) : onRequireAccount('register', { type: 'story' })}>
+                  <span className="story-cover own-cover"><span className="story-add"><Plus size={17} /></span></span>
+                  <span className="story-author">Votre story</span>
+                </button>
+                {stories.map((story) => <button className="story-card" key={story.id} onClick={() => setSelectedStory(story)} aria-label={`Voir la story de ${story.author}`}>
+                  <span className="story-cover" style={{ backgroundImage: `url("${imageSource(story.image)}")` }}><span className="story-avatar-ring"><span>{story.author.slice(0, 1)}</span></span></span>
+                  <span className="story-author">{story.author}</span>
+                </button>)}
+                {!loading && !stories.length && <p className="stories-empty">Les stories des boutiques apparaîtront ici.</p>}
+              </div>
+            </section>
+
+            <section className="composer-prompt" aria-label="Créer une publication">
+              <div className="feed-avatar">{user?.displayName?.slice(0, 1) || 'M'}</div>
+              <button className="composer-open" onClick={() => user ? setPostOpen(true) : onRequireAccount('register', { type: 'post' })}>{user ? 'Quoi de neuf dans ta boutique ?' : 'Partage une idée avec la communauté…'}</button>
+              <button className="composer-photo" aria-label="Créer une publication photo" onClick={() => user ? setPostOpen(true) : onRequireAccount('register', { type: 'post' })}><ImagePlus size={19} /></button>
+              <button className="composer-photo" aria-label="Publier une vidéo" onClick={() => user ? setPostOpen(true) : onRequireAccount('register', { type: 'post' })}><Video size={19} /></button>
+            </section>
+
+            <div className="feed-filter-row"><div><span className="section-kicker">LE FIL MARKET HUB</span><h2>À découvrir <em>ensemble.</em></h2></div><div className="feed-filter-buttons"><button className={activeFilter === 'Pour toi' ? 'selected' : ''} onClick={() => setActiveFilter('Pour toi')}>Pour toi</button><button className={activeFilter === 'Abonnements' ? 'selected' : ''} onClick={() => { if (!user) return onRequireAccount('login', { type: 'following-feed' }); setActiveFilter('Abonnements'); }}>Abonnements</button></div></div>
+          </>}
+
+          {feedError && <div className="feed-error" role="alert">{feedError}<button onClick={loadFeed}>Réessayer</button></div>}
+          {loading && <div className="feed-loading" aria-label="Chargement du fil"><span /><span /><span /></div>}
+          {!loading && !visiblePosts.length && <div className="feed-empty"><div className="empty-icon"><Sparkles size={24} /></div><h3>{selectedProfile ? 'Pas encore de publication' : activeFilter === 'Abonnements' ? 'Ton fil commence ici' : 'Le fil se prépare'}</h3><p>{selectedProfile ? 'Cette boutique partagera bientôt ses nouveautés.' : 'Suis des boutiques pour voir leurs nouveautés et leurs idées.'}</p><button className="button button-dark" onClick={selectedProfile ? () => setSelectedProfile(null) : onMarket}>{selectedProfile ? 'Retour au fil' : 'Découvrir le marché'} <ArrowRight size={15} /></button></div>}
+
+          {visiblePosts.map((post) => <article className="social-post" id={`post-${post.id}`} key={post.id}>
+            <header className="post-header"><button className="post-author-avatar" onClick={() => void openProfile({ id: post.userId, displayName: post.author, country: post.country })}>{post.author.slice(0, 1)}</button><div className="post-author-copy"><button className="post-author-name" onClick={() => void openProfile({ id: post.userId, displayName: post.author, country: post.country })}>{post.author}</button><span>{post.country ? `${post.country} · ` : ''}{timeAgo(post.createdAt)}</span></div>{post.userId !== user?.id && <div className="post-header-actions"><button className="post-follow" onClick={() => onFollow?.({ sellerId: post.userId, seller: post.author })}>{following.includes(post.userId) ? 'Suivi' : 'Suivre'}</button>{user && following.includes(post.userId) && <button className="post-message" onClick={() => onMessageUser?.({ id: post.userId, displayName: post.author })}><MessageCircle size={13} /> Écrire</button>}</div>}</header>
+            {post.caption && <p className="post-caption">{post.caption}</p>}
+            {post.image && (post.mediaType === 'video' || /\.mp4(?:$|[?#])/i.test(post.image))
+              ? <video className="post-video" src={imageSource(post.image)} controls preload="metadata" playsInline aria-label={`Vidéo publiée par ${post.author}`} />
+              : post.image && <button className="post-image-button" aria-label={`Ouvrir la photo de ${post.author}`} onClick={() => setSelectedStory({ ...post, author: post.author, image: post.image })}><img src={imageSource(post.image)} alt={`Publication de ${post.author}`} loading="lazy" /></button>}
+            <div className="post-stats"><span><span className="like-dot"><Heart size={11} fill="currentColor" /></span>{post.likeCount || 0} réactions</span><button onClick={() => void openComments(post)}>{post.commentCount || 0} commentaires</button></div>
+            <div className="post-actions"><button className={post.likedByMe ? 'liked' : ''} onClick={() => void toggleLike(post)}><Heart size={18} fill={post.likedByMe ? 'currentColor' : 'none'} /> J’aime</button><button onClick={() => void openComments(post)}><MessageCircle size={18} /> Commenter</button><button onClick={() => void sharePost(post)}><Share2 size={17} /> Partager</button></div>
+            {commentsOpen === post.id && <div className="post-comments"><div className="comment-list">{(commentsByPost[post.id] || []).map((comment) => <div className="post-comment" key={comment.id}><span className="comment-avatar">{comment.author.slice(0, 1)}</span><p><strong>{comment.author}</strong>{comment.text}<time>{timeAgo(comment.createdAt)}</time></p></div>)}{commentsLoading[post.id] && !(commentsByPost[post.id] || []).length && <p className="no-comments">Chargement des commentaires…</p>}{!commentsLoading[post.id] && !commentsErrors[post.id] && !(commentsByPost[post.id] || []).length && <p className="no-comments">Pas encore de commentaire. Lance la conversation.</p>}{commentsErrors[post.id] && <p className="no-comments" role="status">{commentsErrors[post.id]} <button type="button" onClick={() => void loadComments(post.id)}>Réessayer</button></p>}</div><form className="comment-form" onSubmit={(event) => void submitComment(event, post.id)}><input value={commentDraft} onChange={(event) => setCommentDraft(event.target.value)} maxLength="500" placeholder="Écrire un commentaire…" aria-label="Écrire un commentaire" /><button type="submit" aria-label="Publier le commentaire" disabled={!commentDraft.trim() || commentSubmitting}><Send size={16} /></button></form></div>}
+          </article>)}
+        </section>
+
+        <aside className="social-right-rail" aria-label="Découvertes Markethub">
+          <div className="market-mini-card"><div className="section-kicker">LA PLACE DE MARCHÉ</div><h2>Découvre les trouvailles du moment.</h2><p>Parcours les produits de créateurs et vendeurs indépendants dans plusieurs pays.</p><button className="button button-dark" onClick={onMarket}>Explorer le marché <ArrowRight size={15} /></button></div>
+          <div className="community-card"><span className="community-icon"><Users size={18} /></span><div><strong>Une communauté ouverte</strong><p>Des vendeurs, des idées et des histoires de partout.</p></div></div>
+          <div className="social-country-card"><div className="section-kicker">PLUSIEURS MARCHÉS</div><strong>Haïti · France · Canada · États-Unis</strong><span>et d’autres destinations</span></div>
+          <p className="social-legal">Markethub · Les idées voyagent.<br />Les stories disparaissent après 24 heures.</p>
+        </aside>
+      </div>
+
+      {selectedStory && <div className="story-viewer-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedStory(null); }}><section className="story-viewer" role="dialog" aria-modal="true" aria-label={`Story de ${selectedStory.author}`}><img src={imageSource(selectedStory.image)} alt="" /><div className="story-viewer-shade" /><div className="story-progress"><span /></div><div className="story-viewer-head"><span className="story-avatar-ring"><span>{selectedStory.author.slice(0, 1)}</span></span><strong>{selectedStory.author}</strong><small>{selectedStory.createdAt ? timeAgo(selectedStory.createdAt) : 'À la une'}</small><button aria-label="Fermer la story" onClick={() => setSelectedStory(null)}><X size={21} /></button></div><div className="story-viewer-caption">{selectedStory.caption || 'À découvrir sur Markethub'}</div></section></div>}
+
+      {(postOpen || storyOpen) && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) resetComposer(); }}><section className="sell-modal social-composer-modal" role="dialog" aria-modal="true" aria-labelledby="social-compose-title"><div className="modal-heading"><div><div className="section-kicker">{storyOpen ? 'VISIBLE PENDANT 24 HEURES' : 'PARTAGER AVEC LA COMMUNAUTÉ'}</div><h2 id="social-compose-title">{storyOpen ? 'Créer une story' : 'Nouvelle publication'}</h2></div><button className="icon-button" aria-label="Fermer" onClick={resetComposer}><X size={20} /></button></div><form className="sell-form" onSubmit={storyOpen ? publishStory : publishPost}><label>{storyOpen ? 'Ta story' : 'Ton message'}<textarea value={storyOpen ? storyCaption : composerCaption} onChange={(event) => storyOpen ? setStoryCaption(event.target.value) : setComposerCaption(event.target.value)} rows={3} maxLength={storyOpen ? 180 : 2200} placeholder={storyOpen ? 'Ajoute une légende courte…' : 'Raconte ce qui se passe dans ta boutique…'} /></label>{!storyOpen && <label className="photo-upload">{imagePreview ? <img src={imagePreview} alt="Aperçu de la photo" /> : <span className="upload-icon"><Camera size={20} /></span>}<span><strong>Ajouter une photo</strong><small>JPG, PNG ou WebP · 2 Mo maximum</small></span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void chooseImage(event)} /></label>}{storyOpen && <label className="photo-upload">{imagePreview ? <img src={imagePreview} alt="Aperçu de la photo" /> : <span className="upload-icon"><Camera size={20} /></span>}<span><strong>Ajouter une photo</strong><small>JPG, PNG ou WebP · 2 Mo maximum</small></span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void chooseImage(event)} /></label>}{videoPreview && !storyOpen && <video className="compose-video-preview" src={videoPreview} controls muted playsInline aria-label="Aperçu de la vidéo choisie" />}{!storyOpen && <label className="photo-upload"><span className="upload-icon"><Video size={20} /></span><span><strong>{videoPreview ? 'Remplacer la vidéo' : 'Ajouter une vidéo'}</strong><small>MP4 · 2 minutes maximum · 25 Mo maximum</small></span><input type="file" accept="video/mp4,.mp4" onChange={(event) => void chooseVideo(event)} /></label>}{composerError && <p className="form-notice" role="alert">{composerError}</p>}<button className="button button-dark publish-button" type="submit" disabled={busy}>{busy ? 'Publication…' : storyOpen ? 'Publier la story' : 'Publier'} <ArrowRight size={16} /></button></form></section></div>}
+      {notice && <div className="toast" role="status"><Check size={16} />{notice}</div>}
+    </main>
+  );
+}
