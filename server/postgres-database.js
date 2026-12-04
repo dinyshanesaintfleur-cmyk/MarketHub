@@ -33,6 +33,10 @@ export async function createPostgresDatabase(connectionString, poolMax = 10) {
     connectionTimeoutMillis: 10000,
     idleTimeoutMillis: 30000,
   });
+  pool.on('error', (error) => {
+    const code = typeof error?.code === 'string' ? error.code : 'unknown';
+    process.stderr.write(`Markethub discarded an idle PostgreSQL connection after a transport error (${code}).\n`);
+  });
 
   try {
     await pool.query('SELECT 1');
