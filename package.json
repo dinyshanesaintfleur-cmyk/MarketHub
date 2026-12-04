@@ -11,6 +11,7 @@
     "start": "node server/index.js",
     "data:migrate": "node scripts/migrate-sqlite-to-supabase.mjs",
     "qa:core": "node scripts/qa-core-flows.mjs",
+    "qa:localization": "node scripts/qa-localization.mjs",
     "qa:supabase:readonly": "node scripts/qa-supabase-readonly.mjs",
     "qa:production-config": "node scripts/qa-production-config.mjs",
     "build": "vite build",

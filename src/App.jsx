@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import SocialFeed from './SocialFeed.jsx';
+import { useLanguage } from './i18n.js';
 import {
   ArrowDownUp,
   ArrowRight,
@@ -136,6 +137,7 @@ function formatPrice(value, currency) {
 }
 
 export default function App() {
+  const { language, setLanguage, t } = useLanguage();
   const resetTokenFromUrl = new URLSearchParams(window.location.search).get('resetToken') || '';
   const [products, setProducts] = useState(sampleProducts);
   const [favorites, setFavorites] = useState(() => {
@@ -874,16 +876,16 @@ export default function App() {
         <button
           ref={menuToggleRef}
           className="icon-button menu-toggle"
-          aria-label={mobileMenuOpen ? 'Fermer le menu Markethub' : 'Ouvrir le menu Markethub'}
+          aria-label={t(mobileMenuOpen ? 'Fermer le menu Markethub' : 'Ouvrir le menu Markethub')}
           aria-expanded={mobileMenuOpen}
           aria-controls="markethub-menu"
           onClick={() => setMobileMenuOpen((open) => !open)}
         >
           {mobileMenuOpen ? <X size={21} /> : <Menu size={21} />}
         </button>
-        <a className="brand" href="#top" onClick={() => setActiveTab('feed')} aria-label="Markethub, accueil">
+        <a className="brand" href="#top" onClick={() => setActiveTab('feed')} aria-label={t("Markethub, accueil")}>
           <img className="brand-mark" src="/markethub.svg" alt="" />
-          <span className="brand-name">market<span>hub</span></span>
+          <span className="brand-name">{t("market")}<span>{t("hub")}</span></span>
         </a>
         <div className="global-search-wrap" ref={globalSearchWrapRef}>
           <form className="global-search" role="search" onSubmit={submitGlobalSearch}>
@@ -894,42 +896,42 @@ export default function App() {
               onFocus={() => setGlobalSearchOpen(true)}
               onChange={(event) => { setGlobalSearch(event.target.value); setGlobalSearchOpen(true); }}
               onKeyDown={(event) => { if (event.key === 'Escape') setGlobalSearchOpen(false); }}
-              placeholder="Rechercher des personnes ou produits"
-              aria-label="Rechercher des personnes ou des produits"
+              placeholder={t("Rechercher des personnes ou produits")}
+              aria-label={t("Rechercher des personnes ou des produits")}
               aria-expanded={globalSearchOpen}
               aria-controls="global-search-results"
               autoComplete="off"
             />
-            {globalSearch && <button className="global-search-clear" type="button" aria-label="Effacer la recherche" onClick={() => { setGlobalSearch(''); setGlobalSearchOpen(true); }}><X size={15} /></button>}
-            <button className="global-search-submit" type="submit" aria-label="Afficher les résultats de recherche"><ArrowRight size={16} /></button>
+            {globalSearch && <button className="global-search-clear" type="button" aria-label={t("Effacer la recherche")} onClick={() => { setGlobalSearch(''); setGlobalSearchOpen(true); }}><X size={15} /></button>}
+            <button className="global-search-submit" type="submit" aria-label={t("Afficher les résultats de recherche")}><ArrowRight size={16} /></button>
           </form>
-          {globalSearchOpen && <div className="global-search-results" id="global-search-results" role="listbox" aria-label="Résultats de recherche">
-            {globalSearch.trim().length < 2 ? <p className="global-search-hint">Tape au moins 2 caractères pour chercher.</p> : globalSearchLoading ? <p className="global-search-hint" role="status">Recherche en cours…</p> : globalSearchError ? <p className="global-search-hint" role="alert">{globalSearchError}</p> : !globalSearchResults.users.length && !globalSearchResults.products.length ? <p className="global-search-hint">Aucun résultat. Essaie un autre nom ou produit.</p> : <>
-              {globalSearchResults.users.length > 0 && <div className="global-search-group"><span className="global-search-group-title">Personnes</span>{globalSearchResults.users.map((profile) => <button className="global-search-result" role="option" aria-selected="false" key={`user-${profile.id}`} onMouseDown={(event) => event.preventDefault()} onClick={() => openSearchUser(profile)}><span className="global-result-avatar"><UserRound size={16} /></span><span className="global-result-copy"><strong>{profile.displayName}</strong><small>{profile.accountType === 'seller' ? 'Vendeur' : 'Utilisateur'}{profile.country ? ` · ${profile.country}` : ''}</small></span><ArrowRight size={15} /></button>)}</div>}
-              {globalSearchResults.products.length > 0 && <div className="global-search-group"><span className="global-search-group-title">Produits</span>{globalSearchResults.products.map((product) => <button className="global-search-result" role="option" aria-selected="false" key={`product-${product.id}`} onMouseDown={(event) => event.preventDefault()} onClick={() => { setGlobalSearchOpen(false); setActiveTab('market'); openProduct(product); }}><span className="global-result-product">{product.image ? <img src={imageSource(product.image)} alt="" /> : <Store size={16} />}</span><span className="global-result-copy"><strong>{product.title}</strong><small>{product.seller} · {formatPrice(product.price, product.currency)}</small></span><ArrowRight size={15} /></button>)}</div>}
+          {globalSearchOpen && <div className="global-search-results" id="global-search-results" role="listbox" aria-label={t("Résultats de recherche")}>
+            {globalSearch.trim().length < 2 ? <p className="global-search-hint">{t("Tape au moins 2 caractères pour chercher.")}</p> : globalSearchLoading ? <p className="global-search-hint" role="status">{t("Recherche en cours…")}</p> : globalSearchError ? <p className="global-search-hint" role="alert">{t(globalSearchError)}</p> : !globalSearchResults.users.length && !globalSearchResults.products.length ? <p className="global-search-hint">{t("Aucun résultat. Essaie un autre nom ou produit.")}</p> : <>
+              {globalSearchResults.users.length > 0 && <div className="global-search-group"><span className="global-search-group-title">{t("Personnes")}</span>{globalSearchResults.users.map((profile) => <button className="global-search-result" role="option" aria-selected="false" key={`user-${profile.id}`} onMouseDown={(event) => event.preventDefault()} onClick={() => openSearchUser(profile)}><span className="global-result-avatar"><UserRound size={16} /></span><span className="global-result-copy"><strong>{profile.displayName}</strong><small>{profile.accountType === 'seller' ? t("Vendeur") : t("Utilisateur")}{profile.country ? ` · ${t(profile.country)}` : ''}</small></span><ArrowRight size={15} /></button>)}</div>}
+              {globalSearchResults.products.length > 0 && <div className="global-search-group"><span className="global-search-group-title">{t("Produits")}</span>{globalSearchResults.products.map((product) => <button className="global-search-result" role="option" aria-selected="false" key={`product-${product.id}`} onMouseDown={(event) => event.preventDefault()} onClick={() => { setGlobalSearchOpen(false); setActiveTab('market'); openProduct(product); }}><span className="global-result-product">{product.image ? <img src={imageSource(product.image)} alt="" /> : <Store size={16} />}</span><span className="global-result-copy"><strong>{product.title}</strong><small>{product.seller}{t(" · ")}{formatPrice(product.price, product.currency)}</small></span><ArrowRight size={15} /></button>)}</div>}
             </>}
           </div>}
         </div>
-        <nav className="main-nav" aria-label="Navigation principale">
-          <button className={`nav-link ${activeTab === 'feed' ? 'active' : ''}`} onClick={() => { setActiveTab('feed'); setFeedAction({ type: 'home-feed', nonce: Date.now() }); setMobileMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Fil d’actualité</button>
-          <button className={`nav-link ${activeTab === 'market' ? 'active' : ''}`} onClick={() => { setActiveTab('market'); setMobileMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Marché</button>
+        <nav className="main-nav" aria-label={t("Navigation principale")}>
+          <button className={`nav-link ${activeTab === 'feed' ? 'active' : ''}`} onClick={() => { setActiveTab('feed'); setFeedAction({ type: 'home-feed', nonce: Date.now() }); setMobileMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>{t("Fil d’actualité")}</button>
+          <button className={`nav-link ${activeTab === 'market' ? 'active' : ''}`} onClick={() => { setActiveTab('market'); setMobileMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>{t("Marché")}</button>
         </nav>
         <div className="header-actions">
-          {activeTab === 'market' && <label className="market-select" aria-label="Choisir le pays à explorer">
+          {activeTab === 'market' && <label className="market-select" aria-label={t("Choisir le pays à explorer")}>
             <MapPin size={15} strokeWidth={2.1} />
             <select value={country} onChange={(event) => setCountry(event.target.value)}>
-              {countries.map((item) => <option key={item}>{item}</option>)}
+              {countries.map((item) => <option key={item} value={item}>{t(item)}</option>)}
             </select>
             <ChevronDown size={13} />
           </label>}
-          <button className="header-message" onClick={openMessages} aria-label="Ouvrir les messages"><MessageCircle size={16} /><span>Messages</span></button>
+          <button className="header-message" onClick={openMessages} aria-label={t("Ouvrir les messages")}><MessageCircle size={16} /><span>{t("Messages")}</span></button>
           {user ? (
-            <button className="account-button" onClick={logout} title="Se déconnecter"><span className="account-avatar"><UserRound size={15} /></span><span className="account-label">{user.displayName}</span><LogOut size={14} /></button>
+            <button className="account-button" onClick={logout} title={t("Se déconnecter")}><span className="account-avatar"><UserRound size={15} /></span><span className="account-label">{user.displayName}</span><LogOut size={14} /></button>
           ) : (
-            <button className="account-button" onClick={() => requireAccount('login')}><UserRound size={16} /><span>Connexion</span></button>
+            <button className="account-button" onClick={() => requireAccount('login')}><UserRound size={16} /><span>{t("Connexion")}</span></button>
           )}
           <button className="button button-dark header-sell" onClick={activeTab === 'feed' ? openFeedComposer : openSell}>
-            <Tag size={15} /> {activeTab === 'feed' ? 'Créer' : 'Vendre un article'}
+            <Tag size={15} />{t(" ")}{activeTab === 'feed' ? t("Créer") : t("Vendre un article")}
           </button>
         </div>
       </header>
@@ -937,40 +939,46 @@ export default function App() {
       {mobileMenuOpen && <div className="app-menu-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setMobileMenuOpen(false); }}>
         <section className="app-menu-panel" id="markethub-menu" ref={menuPanelRef} role="dialog" aria-modal="true" aria-labelledby="app-menu-title">
           <div className="app-menu-heading">
-            <div><span className="section-kicker">MARKETHUB</span><h2 id="app-menu-title">Menu</h2></div>
-            <button className="icon-button app-menu-close" aria-label="Fermer le menu" onClick={() => setMobileMenuOpen(false)}><X size={20} /></button>
+            <div><span className="section-kicker">{t("MARKETHUB")}</span><h2 id="app-menu-title">{t("Menu")}</h2></div>
+            <button className="icon-button app-menu-close" aria-label={t("Fermer le menu")} onClick={() => setMobileMenuOpen(false)}><X size={20} /></button>
           </div>
+          <label className="app-menu-language">
+            <span>{t('Langue de l’application')}</span>
+            <select aria-label={t('Langue de l’application')} value={language} onChange={(event) => setLanguage(event.target.value)}>
+              <option value="fr">Français</option><option value="en">English</option><option value="zh">中文</option>
+            </select>
+          </label>
           {user ? <div className="app-menu-account">
             <span className="app-menu-avatar">{user.displayName?.slice(0, 1)?.toUpperCase() || <UserRound size={20} />}</span>
-            <div className="app-menu-account-copy"><strong>{user.displayName}</strong><small>{user.accountType === 'seller' ? 'Compte vendeur' : 'Utilisateur normal'}</small></div>
-            <button type="button" className="app-menu-profile" onClick={() => void openMenuProfile()}>Mon profil <ArrowRight size={14} /></button>
+            <div className="app-menu-account-copy"><strong>{user.displayName}</strong><small>{user.accountType === 'seller' ? t("Compte vendeur") : t("Utilisateur normal")}</small></div>
+            <button type="button" className="app-menu-profile" onClick={() => void openMenuProfile()}>{t("Mon profil ")}<ArrowRight size={14} /></button>
           </div> : <div className="app-menu-account app-menu-guest">
             <span className="app-menu-avatar"><UserRound size={20} /></span>
-            <div className="app-menu-account-copy"><strong>Bienvenue sur Markethub</strong><small>Connecte-toi pour retrouver ton espace.</small></div>
-            <button type="button" className="app-menu-profile" onClick={() => { setMobileMenuOpen(false); requireAccount('login'); }}>Connexion <ArrowRight size={14} /></button>
+            <div className="app-menu-account-copy"><strong>{t("Bienvenue sur Markethub")}</strong><small>{t("Connecte-toi pour retrouver ton espace.")}</small></div>
+            <button type="button" className="app-menu-profile" onClick={() => { setMobileMenuOpen(false); requireAccount('login'); }}>{t("Connexion ")}<ArrowRight size={14} /></button>
           </div>}
-          <nav className="app-menu-nav" aria-label="Menu Markethub">
+          <nav className="app-menu-nav" aria-label={t("Menu Markethub")}>
             <div className="app-menu-group">
-              <span className="app-menu-label">Découvrir</span>
-              <button type="button" className="app-menu-item" onClick={() => openMenuSection('feed')}><Home size={18} /><span>Fil d’actualité</span></button>
-              <button type="button" className="app-menu-item" onClick={() => openMenuSection('market')}><Store size={18} /><span>Marché</span></button>
-              <button type="button" className="app-menu-item" onClick={openMenuMessages}><MessageCircle size={18} /><span>Messages</span></button>
+              <span className="app-menu-label">{t("Découvrir")}</span>
+              <button type="button" className="app-menu-item" onClick={() => openMenuSection('feed')}><Home size={18} /><span>{t("Fil d’actualité")}</span></button>
+              <button type="button" className="app-menu-item" onClick={() => openMenuSection('market')}><Store size={18} /><span>{t("Marché")}</span></button>
+              <button type="button" className="app-menu-item" onClick={openMenuMessages}><MessageCircle size={18} /><span>{t("Messages")}</span></button>
             </div>
             <div className="app-menu-group">
-              <span className="app-menu-label">Mon espace</span>
-              <button type="button" className="app-menu-item" onClick={() => void openMenuProfile()}><UserRound size={18} /><span>Profil</span></button>
-              <button type="button" className="app-menu-item" onClick={() => void openMenuFollowing()}><Users size={18} /><span>Mes boutiques suivies</span></button>
-              <button type="button" className="app-menu-item" onClick={openMenuFavorites}><Bookmark size={18} /><span>Mes favoris</span><span className="app-menu-count">{favorites.length}</span></button>
+              <span className="app-menu-label">{t("Mon espace")}</span>
+              <button type="button" className="app-menu-item" onClick={() => void openMenuProfile()}><UserRound size={18} /><span>{t("Profil")}</span></button>
+              <button type="button" className="app-menu-item" onClick={() => void openMenuFollowing()}><Users size={18} /><span>{t("Mes boutiques suivies")}</span></button>
+              <button type="button" className="app-menu-item" onClick={openMenuFavorites}><Bookmark size={18} /><span>{t("Mes favoris")}</span><span className="app-menu-count">{favorites.length}</span></button>
             </div>
             <div className="app-menu-group app-menu-settings-group">
-              <span className="app-menu-label">Compte et préférences</span>
-              <button type="button" className="app-menu-item" onClick={() => void openMenuAccountType()}><Users size={18} /><span>Changer de type de compte</span><small>{user?.accountType === 'seller' ? 'Vendeur' : user ? 'Utilisateur' : 'Vendeur ou utilisateur'}</small></button>
-              <button type="button" className="app-menu-item" onClick={() => { setMobileMenuOpen(false); void openPrivacySettings(); }}><Settings size={18} /><span>Paramètres et confidentialité</span></button>
+              <span className="app-menu-label">{t("Compte et préférences")}</span>
+              <button type="button" className="app-menu-item" onClick={() => void openMenuAccountType()}><Users size={18} /><span>{t("Changer de type de compte")}</span><small>{user?.accountType === 'seller' ? t("Vendeur") : user ? t("Utilisateur") : t("Vendeur ou utilisateur")}</small></button>
+              <button type="button" className="app-menu-item" onClick={() => { setMobileMenuOpen(false); void openPrivacySettings(); }}><Settings size={18} /><span>{t("Paramètres et confidentialité")}</span></button>
             </div>
           </nav>
           <div className="app-menu-footer">
-            {user ? <button type="button" className="app-menu-logout" onClick={() => { setMobileMenuOpen(false); void logout(); }}><LogOut size={17} /> Se déconnecter</button> : <button type="button" className="button button-dark app-menu-create" onClick={() => { setMobileMenuOpen(false); requireAccount('register'); }}>Créer un compte <ArrowRight size={15} /></button>}
-            <p>Ta confidentialité et tes conversations restent sous ton contrôle.</p>
+            {user ? <button type="button" className="app-menu-logout" onClick={() => { setMobileMenuOpen(false); void logout(); }}><LogOut size={17} />{t(" Se déconnecter")}</button> : <button type="button" className="button button-dark app-menu-create" onClick={() => { setMobileMenuOpen(false); requireAccount('register'); }}>{t("Créer un compte ")}<ArrowRight size={15} /></button>}
+            <p>{t("Ta confidentialité et tes conversations restent sous ton contrôle.")}</p>
           </div>
         </section>
       </div>}
@@ -978,6 +986,8 @@ export default function App() {
       {activeTab === 'feed' ? <SocialFeed
         api={api}
         user={user}
+        language={language}
+        t={t}
         following={following}
         onRequireAccount={requireAccount}
         onOpenProfile={openProfileFeed}
@@ -993,40 +1003,40 @@ export default function App() {
       /> : <main id="top">
         <section className="hero-wrap">
           <div className="hero-copy">
-            {apiError && <div className="api-warning" role="status">{apiError}</div>}
-            <div className="eyebrow"><Sparkles size={14} /> LE MARCHÉ DES CRÉATEURS ET DES TROUVAILLES</div>
-            <h1>De belles choses.<br /><em>De partout.</em></h1>
-            <p>Découvre des produits uniques auprès de vendeurs indépendants, où qu’ils soient.</p>
+            {apiError && <div className="api-warning" role="status">{t(apiError)}</div>}
+            <div className="eyebrow"><Sparkles size={14} />{t(" LE MARCHÉ DES CRÉATEURS ET DES TROUVAILLES")}</div>
+            <h1>{t("De belles choses.")}<br /><em>{t("De partout.")}</em></h1>
+            <p>{t("Découvre des produits uniques auprès de vendeurs indépendants, où qu’ils soient.")}</p>
             <form className="hero-search" role="search" onSubmit={(event) => { event.preventDefault(); document.querySelector('#explorer')?.scrollIntoView({ behavior: 'smooth' }); }}>
               <Search size={19} />
               <input
                 type="search"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Que cherches-tu aujourd’hui ?"
-                aria-label="Rechercher des produits, catégories ou pays"
+                placeholder={t("Que cherches-tu aujourd’hui ?")}
+                aria-label={t("Rechercher des produits, catégories ou pays")}
               />
-              <button type="submit" aria-label="Lancer la recherche">
+              <button type="submit" aria-label={t("Lancer la recherche")}>
                 <ArrowRight size={18} />
               </button>
             </form>
-            <div className="hero-meta"><span><ShieldCheck size={15} /> Des vendeurs à découvrir</span><span className="meta-dot" /><span>Des marchés sans frontières</span></div>
+            <div className="hero-meta"><span><ShieldCheck size={15} />{t(" Des vendeurs à découvrir")}</span><span className="meta-dot" /><span>{t("Des marchés sans frontières")}</span></div>
           </div>
-          <div className="hero-art" aria-label="Sélection de produits artisanaux">
-            <img className="hero-image hero-image-main" src="https://images.unsplash.com/photo-1610701596007-11502861dcfa?auto=format&fit=crop&w=1200&q=88" alt="Objets artisanaux aux couleurs chaleureuses" />
-            <div className="hero-image-small"><img src="https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=700&q=85" alt="Vêtements d’un créateur indépendant" /></div>
-            <div className="floating-note"><span className="note-icon"><Sparkles size={16} /></span><span><strong>Les petites marques</strong><small>ont leur place ici.</small></span></div>
-            <div className="hero-stamp">MARKET<br />WITHOUT<br />BORDERS</div>
+          <div className="hero-art" aria-label={t("Sélection de produits artisanaux")}>
+            <img className="hero-image hero-image-main" src="https://images.unsplash.com/photo-1610701596007-11502861dcfa?auto=format&fit=crop&w=1200&q=88" alt={t("Objets artisanaux aux couleurs chaleureuses")} />
+            <div className="hero-image-small"><img src="https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=700&q=85" alt={t("Vêtements d’un créateur indépendant")} /></div>
+            <div className="floating-note"><span className="note-icon"><Sparkles size={16} /></span><span><strong>{t("Les petites marques")}</strong><small>{t("ont leur place ici.")}</small></span></div>
+            <div className="hero-stamp">{t("MARKET")}<br />{t("WITHOUT")}<br />{t("BORDERS")}</div>
           </div>
-          <div className="hero-bottom"><span>01 / UN MARCHÉ PLUS OUVERT</span><span>FAIT PAR VOUS, TROUVÉ PAR TOUS <ArrowDownUp size={13} /></span></div>
+          <div className="hero-bottom"><span>{t("01 / UN MARCHÉ PLUS OUVERT")}</span><span>{t("FAIT PAR VOUS, TROUVÉ PAR TOUS ")}<ArrowDownUp size={13} /></span></div>
         </section>
 
-        <section className="category-section" aria-label="Catégories">
-          <div className="section-kicker">TROUVE TON PROCHAIN COUP DE CŒUR</div>
+        <section className="category-section" aria-label={t("Catégories")}>
+          <div className="section-kicker">{t("TROUVE TON PROCHAIN COUP DE CŒUR")}</div>
           <div className="category-row">
             {categories.map((item) => (
               <button key={item.name} className={`category-chip ${category === item.name ? 'selected' : ''}`} onClick={() => setCategory(item.name)}>
-                <span className="category-symbol">{item.emoji}</span>{item.name}
+                <span className="category-symbol">{item.emoji}</span>{t(item.name)}
               </button>
             ))}
           </div>
@@ -1034,75 +1044,75 @@ export default function App() {
 
         <section className="market-section" id="explorer">
           <div className="market-heading">
-            <div><div className="section-kicker">LE MARCHÉ DU MOMENT</div><h2>Des trouvailles <em>à garder.</em></h2></div>
+            <div><div className="section-kicker">{t("LE MARCHÉ DU MOMENT")}</div><h2>{t("Des trouvailles ")}<em>{t("à garder.")}</em></h2></div>
             <div className="market-tools">
-              <label className="country-filter"><MapPin size={14} /><select value={country} onChange={(event) => setCountry(event.target.value)} aria-label="Filtrer par pays">{countries.map((item) => <option key={item}>{item}</option>)}</select><ChevronDown size={13} /></label>
-              <button className={`favorites-filter ${showFollowing ? 'active' : ''}`} onClick={openFollowing}><Store size={15} /> Mes boutiques</button>
-              <button className={`favorites-filter ${showFavorites ? 'active' : ''}`} onClick={() => setShowFavorites(!showFavorites)}><Heart size={15} fill={showFavorites ? 'currentColor' : 'none'} /> Mes favoris</button>
+              <label className="country-filter"><MapPin size={14} /><select value={country} onChange={(event) => setCountry(event.target.value)} aria-label={t("Filtrer par pays")}>{countries.map((item) => <option key={item} value={item}>{t(item)}</option>)}</select><ChevronDown size={13} /></label>
+              <button className={`favorites-filter ${showFollowing ? 'active' : ''}`} onClick={openFollowing}><Store size={15} />{t(" Mes boutiques")}</button>
+              <button className={`favorites-filter ${showFavorites ? 'active' : ''}`} onClick={() => setShowFavorites(!showFavorites)}><Heart size={15} fill={showFavorites ? 'currentColor' : 'none'} />{t(" Mes favoris")}</button>
             </div>
           </div>
-          <div className="results-line"><span>{filteredProducts.length} produits à découvrir</span><button onClick={() => { setCategory('Tout voir'); setCountry('Partout'); setShowFavorites(false); setShowFollowing(false); setQuery(''); }}>Réinitialiser <X size={13} /></button></div>
+          <div className="results-line"><span>{filteredProducts.length}{t(" produits à découvrir")}</span><button onClick={() => { setCategory('Tout voir'); setCountry('Partout'); setShowFavorites(false); setShowFollowing(false); setQuery(''); }}>{t("Réinitialiser ")}<X size={13} /></button></div>
           {filteredProducts.length ? (
             <div className="product-grid">
               {filteredProducts.map((product, index) => (
                 <article className={`product-card card-tone-${product.color || 'sand'}`} key={product.id} style={{ '--card-index': index }}>
                   <div className="product-photo-wrap">
-                    {product.image ? <img className="product-photo" src={imageSource(product.image)} alt={product.title} loading="lazy" /> : <div className="photo-placeholder"><Camera size={27} /><span>Photo de l’annonce</span></div>}
-                    <span className="product-badge">{product.badge || (product.isDemo ? 'Exemple' : 'Annonce')}</span>
+                    {product.image ? <img className="product-photo" src={imageSource(product.image)} alt={product.title} loading="lazy" /> : <div className="photo-placeholder"><Camera size={27} /><span>{t("Photo de l’annonce")}</span></div>}
+                    <span className="product-badge">{product.badge || (product.isDemo ? t("Exemple") : t("Annonce"))}</span>
                     <button className={`favorite-button ${favorites.includes(product.id) ? 'is-favorite' : ''}`} aria-label={favorites.includes(product.id) ? `Retirer ${product.title} des favoris` : `Ajouter ${product.title} aux favoris`} onClick={() => toggleFavorite(product.id)}><Heart size={17} fill={favorites.includes(product.id) ? 'currentColor' : 'none'} /></button>
                   </div>
                   <div className="product-info">
-                    <div className="product-category">{product.category}<span>{product.country}</span></div>
+                    <div className="product-category">{t(product.category)}<span>{t(product.country)}</span></div>
                     <button className="product-title-button" onClick={() => openProduct(product)}><h3>{product.title}</h3></button>
                     <div className="product-price">{formatPrice(product.price, product.currency)}</div>
-                    <div className="seller-line"><span className="seller-avatar">{product.seller.slice(0, 1)}</span><span className="seller-name">{product.seller}{product.verified && <BadgeCheck size={13} />}</span><button className={`follow-small ${following.includes(product.sellerId) ? 'is-following' : ''}`} disabled={product.sellerId === user?.id} onClick={() => toggleFollow(product)}>{product.sellerId === user?.id ? 'Ta boutique' : following.includes(product.sellerId) ? 'Suivi' : 'Suivre'}</button><span className="product-location">{product.city}</span></div>
+                    <div className="seller-line"><span className="seller-avatar">{product.seller.slice(0, 1)}</span><span className="seller-name">{product.seller}{product.verified && <BadgeCheck size={13} />}</span><button className={`follow-small ${following.includes(product.sellerId) ? 'is-following' : ''}`} disabled={product.sellerId === user?.id} onClick={() => toggleFollow(product)}>{product.sellerId === user?.id ? t("Ta boutique") : following.includes(product.sellerId) ? t("Suivi") : t("Suivre")}</button><span className="product-location">{product.city}</span></div>
                   </div>
                 </article>
               ))}
             </div>
           ) : (
-            <div className="empty-state"><div className="empty-icon"><Search size={24} /></div><h3>Rien ici pour le moment</h3><p>Essaie une autre recherche ou explore un autre pays.</p><button className="button button-outline" onClick={() => { setCategory('Tout voir'); setCountry('Partout'); setShowFavorites(false); setShowFollowing(false); setQuery(''); }}>Voir tout le marché</button></div>
+            <div className="empty-state"><div className="empty-icon"><Search size={24} /></div><h3>{t("Rien ici pour le moment")}</h3><p>{t("Essaie une autre recherche ou explore un autre pays.")}</p><button className="button button-outline" onClick={() => { setCategory('Tout voir'); setCountry('Partout'); setShowFavorites(false); setShowFollowing(false); setQuery(''); }}>{t("Voir tout le marché")}</button></div>
           )}
-          <div className="load-more-row"><span>{apiReady && !apiError ? 'Annonces partagées sur ce serveur.' : 'Tu es au début de la découverte.'}</span><button className="text-button" onClick={openSell}>Ajouter ton produit <ArrowRight size={15} /></button></div>
+          <div className="load-more-row"><span>{apiReady && !apiError ? t("Annonces partagées sur ce serveur.") : t("Tu es au début de la découverte.")}</span><button className="text-button" onClick={openSell}>{t("Ajouter ton produit ")}<ArrowRight size={15} /></button></div>
         </section>
 
         <section className="seller-banner" id="comment-ca-marche">
           <div className="seller-banner-shape shape-one" /><div className="seller-banner-shape shape-two" />
-          <div className="banner-mark"><img className="brand-mark brand-mark-light" src="/markethub.svg" alt="" /><span>TA BOUTIQUE<br />A SA PLACE</span></div>
-          <div className="banner-copy"><div className="section-kicker">TU CRÉES, TU VENDS</div><h2>Ton prochain client<br />est peut-être <em>ailleurs.</em></h2><p>Présente tes produits à des acheteurs de plusieurs pays, depuis un seul endroit.</p></div>
-          <button className="button button-light" onClick={openSell}>Ouvrir ma boutique <ArrowRight size={16} /></button>
-          <div className="banner-foot"><span>ANNONCES PUBLIÉES PAR LES VENDEURS</span><span>UNE COMMUNAUTÉ, PLUSIEURS MARCHÉS</span></div>
+          <div className="banner-mark"><img className="brand-mark brand-mark-light" src="/markethub.svg" alt="" /><span>{t("TA BOUTIQUE")}<br />{t("A SA PLACE")}</span></div>
+          <div className="banner-copy"><div className="section-kicker">{t("TU CRÉES, TU VENDS")}</div><h2>{t("Ton prochain client")}<br />{t("est peut-être ")}<em>{t("ailleurs.")}</em></h2><p>{t("Présente tes produits à des acheteurs de plusieurs pays, depuis un seul endroit.")}</p></div>
+          <button className="button button-light" onClick={openSell}>{t("Ouvrir ma boutique ")}<ArrowRight size={16} /></button>
+          <div className="banner-foot"><span>{t("ANNONCES PUBLIÉES PAR LES VENDEURS")}</span><span>{t("UNE COMMUNAUTÉ, PLUSIEURS MARCHÉS")}</span></div>
         </section>
       </main>}
 
-      <footer className="site-footer"><a className="brand footer-brand" href="#top" onClick={() => { setActiveTab('feed'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><img className="brand-mark" src="/markethub.svg" alt="" /><span className="brand-name">market<span>hub</span></span></a><span>Un marché ouvert aux bonnes idées.</span><span>© 2026 Markethub</span></footer>
+      <footer className="site-footer"><a className="brand footer-brand" href="#top" onClick={() => { setActiveTab('feed'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><img className="brand-mark" src="/markethub.svg" alt="" /><span className="brand-name">{t("market")}<span>{t("hub")}</span></span></a><span>{t("Un marché ouvert aux bonnes idées.")}</span><span>{t("© 2026 Markethub")}</span></footer>
 
-      <nav className="mobile-bottom-nav" aria-label="Navigation rapide">
-        <button className={`mobile-tab ${activeTab === 'feed' ? 'active' : ''}`} onClick={() => { setActiveTab('feed'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><Sparkles size={19} /><span>Fil</span></button>
-        <button className={`mobile-tab ${activeTab === 'market' ? 'active' : ''}`} onClick={() => { setActiveTab('market'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><Search size={19} /><span>Marché</span></button>
-        <button className="mobile-tab" onClick={openProfileFeed}><UserRound size={19} /><span>Profil</span></button>
-        <button className="mobile-tab" onClick={openMessages}><MessageCircle size={19} /><span>Messages</span></button>
-        <button className="mobile-tab add-tab" onClick={activeTab === 'feed' ? openFeedComposer : openSell}><span className="add-circle"><Tag size={18} /></span><span>{activeTab === 'feed' ? 'Publier' : 'Vendre'}</span></button>
+      <nav className="mobile-bottom-nav" aria-label={t("Navigation rapide")}>
+        <button className={`mobile-tab ${activeTab === 'feed' ? 'active' : ''}`} onClick={() => { setActiveTab('feed'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><Sparkles size={19} /><span>{t("Fil")}</span></button>
+        <button className={`mobile-tab ${activeTab === 'market' ? 'active' : ''}`} onClick={() => { setActiveTab('market'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><Search size={19} /><span>{t("Marché")}</span></button>
+        <button className="mobile-tab" onClick={openProfileFeed}><UserRound size={19} /><span>{t("Profil")}</span></button>
+        <button className="mobile-tab" onClick={openMessages}><MessageCircle size={19} /><span>{t("Messages")}</span></button>
+        <button className="mobile-tab add-tab" onClick={activeTab === 'feed' ? openFeedComposer : openSell}><span className="add-circle"><Tag size={18} /></span><span>{activeTab === 'feed' ? t("Publier") : t("Vendre")}</span></button>
       </nav>
 
       {sellOpen && (
         <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSellOpen(false); }}>
           <section className="sell-modal" role="dialog" aria-modal="true" aria-labelledby="sell-title">
-            <div className="modal-heading"><div><div className="section-kicker">FAIS DÉCOUVRIR TON PRODUIT</div><h2 id="sell-title">Créer une annonce</h2></div><button className="icon-button" aria-label="Fermer" onClick={() => { setSellOpen(false); setNotice(''); }}><X size={21} /></button></div>
-            <p className="modal-intro">Présente ton produit et indique où il se trouve. Tu pourras compléter ta boutique plus tard.</p>
+            <div className="modal-heading"><div><div className="section-kicker">{t("FAIS DÉCOUVRIR TON PRODUIT")}</div><h2 id="sell-title">{t("Créer une annonce")}</h2></div><button className="icon-button" aria-label={t("Fermer")} onClick={() => { setSellOpen(false); setNotice(''); }}><X size={21} /></button></div>
+            <p className="modal-intro">{t("Présente ton produit et indique où il se trouve. Tu pourras compléter ta boutique plus tard.")}</p>
             <form className="sell-form" onSubmit={publishListing}>
               <label className="photo-upload">
-                {photoPreview ? <img src={photoPreview} alt="Aperçu de la photo choisie" /> : <span className="upload-icon"><Camera size={20} /></span>}
-                <span><strong>Ajouter une photo</strong><small>JPG, PNG ou WebP · 2 Mo maximum</small></span><input name="photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={choosePhoto} />
+                {photoPreview ? <img src={photoPreview} alt={t("Aperçu de la photo choisie")} /> : <span className="upload-icon"><Camera size={20} /></span>}
+                <span><strong>{t("Ajouter une photo")}</strong><small>{t("JPG, PNG ou WebP · 2 Mo maximum")}</small></span><input name="photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={choosePhoto} />
               </label>
-              <label>Nom du produit<input name="title" required maxLength="70" placeholder="Ex. Sac tissé à la main" /></label>
-              <div className="form-row"><label>Prix<input name="price" type="number" min="0.01" step="0.01" required placeholder="0,00" /></label><label>Devise<select name="currency" defaultValue="USD">{currencies.map((item) => <option key={item}>{item}</option>)}</select></label></div>
-              <div className="form-row"><label>Catégorie<select name="category" defaultValue="Mode">{categories.slice(1).map((item) => <option key={item.name}>{item.name}</option>)}</select></label><label>Ville<input name="city" required maxLength="60" placeholder="Ex. Port-au-Prince" /></label></div>
-              <label>Pays<input name="country" required maxLength="60" placeholder="Ex. Haïti, Canada…" /></label>
-              <label>Description<textarea name="description" maxLength="500" rows="3" placeholder="Parle des matériaux, de la taille ou de l’état du produit." /></label>
-              {notice && <p className="form-notice" role="status">{notice}</p>}
-              <div className="form-footnote"><ShieldCheck size={15} /> Publié sous le nom de ton compte : {user?.displayName}</div>
-              <button className="button button-dark publish-button" type="submit">Publier l’annonce <ArrowRight size={16} /></button>
+              <label>{t("Nom du produit")}<input name="title" required maxLength="70" placeholder={t("Ex. Sac tissé à la main")} /></label>
+              <div className="form-row"><label>{t("Prix")}<input name="price" type="number" min="0.01" step="0.01" required placeholder={t("0,00")} /></label><label>{t("Devise")}<select name="currency" defaultValue="USD">{currencies.map((item) => <option key={item}>{item}</option>)}</select></label></div>
+              <div className="form-row"><label>{t("Catégorie")}<select name="category" defaultValue="Mode">{categories.slice(1).map((item) => <option key={item.name} value={item.name}>{t(item.name)}</option>)}</select></label><label>{t("Ville")}<input name="city" required maxLength="60" placeholder={t("Ex. Port-au-Prince")} /></label></div>
+              <label>{t("Pays")}<input name="country" required maxLength="60" placeholder={t("Ex. Haïti, Canada…")} /></label>
+              <label>{t("Description")}<textarea name="description" maxLength="500" rows="3" placeholder={t("Parle des matériaux, de la taille ou de l’état du produit.")} /></label>
+              {notice && <p className="form-notice" role="status">{t(notice)}</p>}
+              <div className="form-footnote"><ShieldCheck size={15} />{t(" Publié sous le nom de ton compte : ")}{user?.displayName}</div>
+              <button className="button button-dark publish-button" type="submit">{t("Publier l’annonce ")}<ArrowRight size={16} /></button>
             </form>
           </section>
         </div>
@@ -1110,101 +1120,102 @@ export default function App() {
       {authOpen && (
         <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) { setAuthOpen(false); setPendingIntent(null); } }}>
           <section className="sell-modal auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title">
-            <div className="modal-heading"><div><div className="section-kicker">TON ESPACE MARKET HUB</div><h2 id="auth-title">{authMode === 'register' ? 'Créer un compte' : authMode === 'forgot' ? 'Récupérer mon compte' : authMode === 'reset' ? 'Nouveau mot de passe' : 'Content de te revoir'}</h2></div><button className="icon-button" aria-label="Fermer" onClick={() => { setAuthOpen(false); setPendingIntent(null); }}><X size={21} /></button></div>
-            <p className="modal-intro">{authMode === 'forgot' ? 'Entre l’adresse e-mail de ton compte. Si elle existe, nous enverrons un lien sécurisé.' : authMode === 'reset' ? 'Choisis un nouveau mot de passe pour retrouver ton compte Markethub.' : 'Un compte te permet de publier, suivre des boutiques et échanger avec les vendeurs.'}</p>
+            <div className="modal-heading"><div><div className="section-kicker">{t("TON ESPACE MARKET HUB")}</div><h2 id="auth-title">{authMode === 'register' ? t("Créer un compte") : authMode === 'forgot' ? t("Récupérer mon compte") : authMode === 'reset' ? t("Nouveau mot de passe") : t("Content de te revoir")}</h2></div><button className="icon-button" aria-label={t("Fermer")} onClick={() => { setAuthOpen(false); setPendingIntent(null); }}><X size={21} /></button></div>
+            <p className="modal-intro">{authMode === 'forgot' ? t("Entre l’adresse e-mail de ton compte. Si elle existe, nous enverrons un lien sécurisé.") : authMode === 'reset' ? t("Choisis un nouveau mot de passe pour retrouver ton compte Markethub.") : t("Un compte te permet de publier, suivre des boutiques et échanger avec les vendeurs.")}</p>
             <form className="sell-form" onSubmit={submitAuth}>
-              {authMode === 'register' && <label>Nom affiché<input name="displayName" required maxLength="60" autoComplete="name" placeholder="Ex. Atelier Lakay" /></label>}
-              {authMode === 'register' && <label>Type de compte<select name="accountType" defaultValue={pendingIntent?.type === 'sell' ? 'seller' : 'buyer'}><option value="buyer">Utilisateur normal — acheter, suivre et participer au fil</option><option value="seller">Vendeur — vendre et aussi acheter auprès d’autres boutiques</option></select></label>}
-              {authMode !== 'reset' && <label>Adresse e-mail<input name="email" type="email" required maxLength="254" autoComplete="email" placeholder="nom@exemple.com" /></label>}
-              {authMode !== 'forgot' && <div className="password-field"><label htmlFor="auth-password">{authMode === 'reset' ? 'Nouveau mot de passe' : 'Mot de passe'}</label><div className="password-input-wrap"><input id="auth-password" name="password" type={showPassword ? 'text' : 'password'} required minLength={authMode === 'register' || authMode === 'reset' ? 12 : 1} maxLength="128" autoComplete={authMode === 'register' || authMode === 'reset' ? 'new-password' : 'current-password'} placeholder={authMode === 'register' || authMode === 'reset' ? '12 caractères minimum' : 'Ton mot de passe'} /><button className="password-visibility" type="button" aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'} aria-pressed={showPassword} onClick={() => setShowPassword((visible) => !visible)}>{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button></div></div>}
-              {authMode === 'reset' && <label>Confirmer le nouveau mot de passe<input name="confirmPassword" type={showPassword ? 'text' : 'password'} required minLength="12" maxLength="128" autoComplete="new-password" placeholder="Retape le nouveau mot de passe" /></label>}
-              {authMode === 'register' && <label>Pays<input name="country" required maxLength="80" autoComplete="country-name" placeholder="Ex. Haïti, Canada, France…" /></label>}
-              {authError && <p className="form-notice" role="alert">{authError}</p>}
-              {authSuccess && <p className="form-success" role="status">{authSuccess}</p>}
-              {recoveryLink && <a className="auth-recovery-link" href={recoveryLink}>Ouvrir le lien de récupération (mode développement)</a>}
-              <button className="button button-dark publish-button" type="submit" disabled={authBusy}>{authBusy ? 'Patiente…' : authMode === 'register' ? 'Créer mon compte' : authMode === 'forgot' ? 'Envoyer le lien' : authMode === 'reset' ? 'Enregistrer le nouveau mot de passe' : 'Me connecter'} <ArrowRight size={16} /></button>
+              {authMode === 'register' && <label>{t("Nom affiché")}<input name="displayName" required maxLength="60" autoComplete="name" placeholder={t("Ex. Atelier Lakay")} /></label>}
+              {authMode === 'register' && <label>{t("Type de compte")}<select name="accountType" defaultValue={pendingIntent?.type === 'sell' ? 'seller' : 'buyer'}><option value="buyer">{t("Utilisateur normal — acheter, suivre et participer au fil")}</option><option value="seller">{t("Vendeur — vendre et aussi acheter auprès d’autres boutiques")}</option></select></label>}
+              {authMode !== 'reset' && <label>{t("Adresse e-mail")}<input name="email" type="email" required maxLength="254" autoComplete="email" placeholder={t("nom@exemple.com")} /></label>}
+              {authMode !== 'forgot' && <div className="password-field"><label htmlFor="auth-password">{authMode === 'reset' ? t("Nouveau mot de passe") : t("Mot de passe")}</label><div className="password-input-wrap"><input id="auth-password" name="password" type={showPassword ? 'text' : 'password'} required minLength={authMode === 'register' || authMode === 'reset' ? 12 : 1} maxLength="128" autoComplete={authMode === 'register' || authMode === 'reset' ? 'new-password' : 'current-password'} placeholder={t(authMode === 'register' || authMode === 'reset' ? '12 caractères minimum' : 'Ton mot de passe')} /><button className="password-visibility" type="button" aria-label={t(showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe')} aria-pressed={showPassword} onClick={() => setShowPassword((visible) => !visible)}>{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button></div></div>}
+              {authMode === 'reset' && <label>{t("Confirmer le nouveau mot de passe")}<input name="confirmPassword" type={showPassword ? 'text' : 'password'} required minLength="12" maxLength="128" autoComplete="new-password" placeholder={t("Retape le nouveau mot de passe")} /></label>}
+              {authMode === 'register' && <label>{t("Pays")}<input name="country" required maxLength="80" autoComplete="country-name" placeholder={t("Ex. Haïti, Canada, France…")} /></label>}
+              {authError && <p className="form-notice" role="alert">{t(authError)}</p>}
+              {authSuccess && <p className="form-success" role="status">{t(authSuccess)}</p>}
+              {recoveryLink && <a className="auth-recovery-link" href={recoveryLink}>{t("Ouvrir le lien de récupération (mode développement)")}</a>}
+              <button className="button button-dark publish-button" type="submit" disabled={authBusy}>{authBusy ? t("Patiente…") : authMode === 'register' ? t("Créer mon compte") : authMode === 'forgot' ? t("Envoyer le lien") : authMode === 'reset' ? t("Enregistrer le nouveau mot de passe") : t("Me connecter")}{t(" ")}<ArrowRight size={16} /></button>
             </form>
-            {authMode === 'login' && <p className="auth-switch"><button onClick={() => { setAuthMode('forgot'); setShowPassword(false); setAuthError(''); setAuthSuccess(''); }}>Mot de passe oublié ?</button></p>}
-            {authMode === 'forgot' && <p className="auth-switch">Tu as retrouvé ton mot de passe ? <button onClick={() => { setAuthMode('login'); setAuthError(''); setAuthSuccess(''); setRecoveryLink(''); }}>Retour à la connexion</button></p>}
-            {authMode === 'reset' && <p className="auth-switch">Lien invalide ou expiré ? <button onClick={() => { setRecoveryToken(''); setAuthMode('forgot'); setAuthError(''); setAuthSuccess(''); }}>Demander un nouveau lien</button></p>}
-            {authMode === 'register' && <p className="auth-switch">Tu as déjà un compte ? <button onClick={() => { setAuthMode('login'); setShowPassword(false); setAuthError(''); setAuthSuccess(''); }}>Connexion</button></p>}
-            {authMode === 'login' && <p className="auth-switch">Nouveau sur Markethub ? <button onClick={() => { setAuthMode('register'); setShowPassword(false); setAuthError(''); setAuthSuccess(''); }}>Créer un compte</button></p>}
+            {authMode === 'login' && <p className="auth-switch"><button onClick={() => { setAuthMode('forgot'); setShowPassword(false); setAuthError(''); setAuthSuccess(''); }}>{t("Mot de passe oublié ?")}</button></p>}
+            {authMode === 'forgot' && <p className="auth-switch">{t("Tu as retrouvé ton mot de passe ? ")}<button onClick={() => { setAuthMode('login'); setAuthError(''); setAuthSuccess(''); setRecoveryLink(''); }}>{t("Retour à la connexion")}</button></p>}
+            {authMode === 'reset' && <p className="auth-switch">{t("Lien invalide ou expiré ? ")}<button onClick={() => { setRecoveryToken(''); setAuthMode('forgot'); setAuthError(''); setAuthSuccess(''); }}>{t("Demander un nouveau lien")}</button></p>}
+            {authMode === 'register' && <p className="auth-switch">{t("Tu as déjà un compte ? ")}<button onClick={() => { setAuthMode('login'); setShowPassword(false); setAuthError(''); setAuthSuccess(''); }}>{t("Connexion")}</button></p>}
+            {authMode === 'login' && <p className="auth-switch">{t("Nouveau sur Markethub ? ")}<button onClick={() => { setAuthMode('register'); setShowPassword(false); setAuthError(''); setAuthSuccess(''); }}>{t("Créer un compte")}</button></p>}
           </section>
         </div>
       )}
       {accountTypeOpen && user && (
         <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) { setAccountTypeOpen(false); setOpenSellAfterRoleChange(false); } }}>
           <section className="sell-modal auth-modal" role="dialog" aria-modal="true" aria-labelledby="account-type-title">
-            <div className="modal-heading"><div><div className="section-kicker">PARAMÈTRES DU COMPTE</div><h2 id="account-type-title">Type de compte</h2></div><button className="icon-button" aria-label="Fermer" onClick={() => { setAccountTypeOpen(false); setOpenSellAfterRoleChange(false); }}><X size={21} /></button></div>
-            <p className="modal-intro">Dans les deux types de compte, tu peux acheter auprès d’autres vendeurs et participer au fil. Le compte vendeur ajoute la possibilité de publier des annonces. Tu peux changer à tout moment; tes contenus restent conservés, mais un compte utilisateur normal ne peut pas publier de nouvelles annonces.</p>
+            <div className="modal-heading"><div><div className="section-kicker">{t("PARAMÈTRES DU COMPTE")}</div><h2 id="account-type-title">{t("Type de compte")}</h2></div><button className="icon-button" aria-label={t("Fermer")} onClick={() => { setAccountTypeOpen(false); setOpenSellAfterRoleChange(false); }}><X size={21} /></button></div>
+            <p className="modal-intro">{t("Dans les deux types de compte, tu peux acheter auprès d’autres vendeurs et participer au fil. Le compte vendeur ajoute la possibilité de publier des annonces. Tu peux changer à tout moment; tes contenus restent conservés, mais un compte utilisateur normal ne peut pas publier de nouvelles annonces.")}</p>
             <fieldset className="account-type-picker">
-              <legend>Choisis ton type de compte</legend>
-              <label className={accountTypeTarget === 'buyer' ? 'selected' : ''}><input type="radio" name="accountTypeTarget" value="buyer" checked={accountTypeTarget === 'buyer'} onChange={() => setAccountTypeTarget('buyer')} /><span><strong>Utilisateur normal</strong><small>Acheter, suivre des boutiques et participer au fil.</small></span></label>
-              <label className={accountTypeTarget === 'seller' ? 'selected' : ''}><input type="radio" name="accountTypeTarget" value="seller" checked={accountTypeTarget === 'seller'} onChange={() => setAccountTypeTarget('seller')} /><span><strong>Vendeur</strong><small>Vendre ses produits et acheter auprès d’autres vendeurs.</small></span></label>
+              <legend>{t("Choisis ton type de compte")}</legend>
+              <label className={accountTypeTarget === 'buyer' ? 'selected' : ''}><input type="radio" name="accountTypeTarget" value="buyer" checked={accountTypeTarget === 'buyer'} onChange={() => setAccountTypeTarget('buyer')} /><span><strong>{t("Utilisateur normal")}</strong><small>{t("Acheter, suivre des boutiques et participer au fil.")}</small></span></label>
+              <label className={accountTypeTarget === 'seller' ? 'selected' : ''}><input type="radio" name="accountTypeTarget" value="seller" checked={accountTypeTarget === 'seller'} onChange={() => setAccountTypeTarget('seller')} /><span><strong>{t("Vendeur")}</strong><small>{t("Vendre ses produits et acheter auprès d’autres vendeurs.")}</small></span></label>
             </fieldset>
             {accountTypeError && <p className="form-notice" role="alert">{accountTypeError}</p>}
-            <button className="button button-dark publish-button" onClick={() => void saveAccountType()} disabled={accountTypeBusy || accountTypeTarget === user.accountType}>{accountTypeBusy ? 'Enregistrement…' : accountTypeTarget === user.accountType ? 'Type de compte actuel' : accountTypeTarget === 'seller' ? 'Passer au compte vendeur' : 'Passer au compte utilisateur'} <ArrowRight size={16} /></button>
+            <button className="button button-dark publish-button" onClick={() => void saveAccountType()} disabled={accountTypeBusy || accountTypeTarget === user.accountType}>{accountTypeBusy ? t("Enregistrement…") : accountTypeTarget === user.accountType ? t("Type de compte actuel") : accountTypeTarget === 'seller' ? t("Passer au compte vendeur") : t("Passer au compte utilisateur")}{t(" ")}<ArrowRight size={16} /></button>
           </section>
         </div>
       )}
       {settingsOpen && user && (
         <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSettingsOpen(false); }}>
           <section className="sell-modal auth-modal settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
-            <div className="modal-heading"><div><div className="section-kicker">TON COMPTE MARKET HUB</div><h2 id="settings-title">Paramètres</h2></div><button className="icon-button" aria-label="Fermer les paramètres" onClick={() => setSettingsOpen(false)}><X size={21} /></button></div>
-            <p className="modal-intro">Gère les informations visibles et les personnes qui peuvent commencer une conversation avec toi.</p>
+            <div className="modal-heading"><div><div className="section-kicker">{t("TON COMPTE MARKET HUB")}</div><h2 id="settings-title">{t("Paramètres")}</h2></div><button className="icon-button" aria-label={t("Fermer les paramètres")} onClick={() => setSettingsOpen(false)}><X size={21} /></button></div>
+            <p className="modal-intro">{t("Gère les informations visibles et les personnes qui peuvent commencer une conversation avec toi.")}</p>
             <form className="settings-form" onSubmit={savePrivacySettings}>
+              <label className="settings-select settings-language"><span><strong>{t('Langue de l’application')}</strong><small>Français · English · 中文</small></span><select aria-label={t('Langue de l’application')} value={language} onChange={(event) => setLanguage(event.target.value)}><option value="fr">{t("Français")}</option><option value="en">{t("English")}</option><option value="zh">{t("中文")}</option></select></label>
               <section className="settings-section" aria-labelledby="privacy-title">
-                <h3 id="privacy-title"><ShieldCheck size={16} /> Confidentialité</h3>
-                <label className="settings-toggle"><span><strong>Apparaître dans les recherches de personnes</strong><small>Si tu désactives cette option, tes produits restent visibles sur le marché.</small></span><input type="checkbox" checked={settingsDraft.discoverable} onChange={(event) => setSettingsDraft((current) => ({ ...current, discoverable: event.target.checked }))} /></label>
-                <label className="settings-toggle"><span><strong>Afficher mon pays sur mon profil et mes publications</strong><small>Le pays indiqué sur tes annonces reste visible aux acheteurs.</small></span><input type="checkbox" checked={settingsDraft.showCountry} onChange={(event) => setSettingsDraft((current) => ({ ...current, showCountry: event.target.checked }))} /></label>
-                <label className="settings-select"><span><strong>Qui peut commencer une conversation ?</strong><small>Les conversations déjà ouvertes restent accessibles à leurs participants.</small></span><select value={settingsDraft.messagePermission} onChange={(event) => setSettingsDraft((current) => ({ ...current, messagePermission: event.target.value }))}><option value="everyone">Tout le monde</option><option value="following">Les comptes que je suis</option><option value="nobody">Personne</option></select></label>
+                <h3 id="privacy-title"><ShieldCheck size={16} />{t(" Confidentialité")}</h3>
+                <label className="settings-toggle"><span><strong>{t("Apparaître dans les recherches de personnes")}</strong><small>{t("Si tu désactives cette option, tes produits restent visibles sur le marché.")}</small></span><input type="checkbox" checked={settingsDraft.discoverable} onChange={(event) => setSettingsDraft((current) => ({ ...current, discoverable: event.target.checked }))} /></label>
+                <label className="settings-toggle"><span><strong>{t("Afficher mon pays sur mon profil et mes publications")}</strong><small>{t("Le pays indiqué sur tes annonces reste visible aux acheteurs.")}</small></span><input type="checkbox" checked={settingsDraft.showCountry} onChange={(event) => setSettingsDraft((current) => ({ ...current, showCountry: event.target.checked }))} /></label>
+                <label className="settings-select"><span><strong>{t("Qui peut commencer une conversation ?")}</strong><small>{t("Les conversations déjà ouvertes restent accessibles à leurs participants.")}</small></span><select value={settingsDraft.messagePermission} onChange={(event) => setSettingsDraft((current) => ({ ...current, messagePermission: event.target.value }))}><option value="everyone">{t("Tout le monde")}</option><option value="following">{t("Les comptes que je suis")}</option><option value="nobody">{t("Personne")}</option></select></label>
               </section>
               <section className="settings-section" aria-labelledby="account-settings-title">
-                <h3 id="account-settings-title"><UserRound size={16} /> Compte</h3>
-                <div className="settings-account-email"><span>Adresse e-mail</span><strong>{user.email || 'Non renseignée'}</strong></div>
-                <button type="button" className="button button-outline settings-role-button" onClick={() => { setSettingsOpen(false); showAccountTypeSettings(); }}>Changer le type de compte <ArrowRight size={14} /></button>
+                <h3 id="account-settings-title"><UserRound size={16} />{t(" Compte")}</h3>
+                <div className="settings-account-email"><span>{t("Adresse e-mail")}</span><strong>{user.email || t("Non renseignée")}</strong></div>
+                <button type="button" className="button button-outline settings-role-button" onClick={() => { setSettingsOpen(false); showAccountTypeSettings(); }}>{t("Changer le type de compte ")}<ArrowRight size={14} /></button>
               </section>
-              <div className="settings-security-note"><ShieldCheck size={15} /><span>Les messages sont protégés pendant leur transmission et leur stockage. Seuls les membres de la conversation peuvent les lire.</span></div>
-              {settingsError && <p className="form-notice" role="alert">{settingsError}</p>}
-              <div className="settings-actions"><button type="button" className="button button-outline" onClick={() => setSettingsOpen(false)}>Annuler</button><button type="submit" className="button button-dark" disabled={settingsSaving}>{settingsSaving ? 'Enregistrement…' : 'Enregistrer les paramètres'}</button></div>
+              <div className="settings-security-note"><ShieldCheck size={15} /><span>{t("Les messages sont protégés pendant leur transmission et leur stockage. Seuls les membres de la conversation peuvent les lire.")}</span></div>
+              {settingsError && <p className="form-notice" role="alert">{t(settingsError)}</p>}
+              <div className="settings-actions"><button type="button" className="button button-outline" onClick={() => setSettingsOpen(false)}>{t("Annuler")}</button><button type="submit" className="button button-dark" disabled={settingsSaving}>{settingsSaving ? t("Enregistrement…") : t("Enregistrer les paramètres")}</button></div>
             </form>
-            <button className="settings-logout" type="button" onClick={() => { setSettingsOpen(false); void logout(); }}><LogOut size={15} /> Se déconnecter</button>
+            <button className="settings-logout" type="button" onClick={() => { setSettingsOpen(false); void logout(); }}><LogOut size={15} />{t(" Se déconnecter")}</button>
           </section>
         </div>
       )}
       {selectedProduct && (
         <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedProduct(null); }}>
           <section className="product-detail-modal" role="dialog" aria-modal="true" aria-labelledby="product-detail-title">
-            <button className="icon-button detail-close" aria-label="Fermer" onClick={() => setSelectedProduct(null)}><X size={20} /></button>
-            <div className="detail-photo">{selectedProduct.image ? <img src={imageSource(selectedProduct.image)} alt={selectedProduct.title} /> : <div className="photo-placeholder"><Camera size={30} /><span>Photo de l’annonce</span></div>}</div>
-            <div className="detail-content"><div className="section-kicker">{selectedProduct.category} · {selectedProduct.country}</div><h2 id="product-detail-title">{selectedProduct.title}</h2><div className="detail-price">{formatPrice(selectedProduct.price, selectedProduct.currency)}</div><p className="detail-description">{selectedProduct.description || 'Le vendeur n’a pas encore ajouté de description.'}</p><div className="detail-seller"><span className="seller-avatar">{selectedProduct.seller.slice(0, 1)}</span><span><strong>{selectedProduct.seller}</strong><small><MapPin size={12} /> {selectedProduct.city}, {selectedProduct.country}</small></span></div>{sellerProfile && <p className="seller-stats">{sellerProfile.followerCount} abonnés · {sellerProfile.productCount} annonces</p>}<div className="detail-actions"><button className="button button-outline" onClick={() => toggleFollow(selectedProduct)} disabled={selectedProduct.sellerId === user?.id}>{following.includes(selectedProduct.sellerId) ? 'Boutique suivie' : 'Suivre la boutique'}</button><button className="button button-dark" onClick={() => beginConversation(selectedProduct)} disabled={selectedProduct.sellerId === user?.id}><MessageCircle size={16} /> {selectedProduct.sellerId === user?.id ? 'Ta propre annonce' : 'Écrire au vendeur'}</button></div>{user?.accountType === 'seller' && selectedProduct.sellerId !== user.id && <p className="seller-buyer-note">En tant que vendeur, tu peux aussi acheter auprès d’autres boutiques. Écris au vendeur pour convenir de l’achat.</p>}<div className="form-footnote"><ShieldCheck size={15} /> Messagerie privée : seuls les participants ont accès à la conversation.</div></div>
+            <button className="icon-button detail-close" aria-label={t("Fermer")} onClick={() => setSelectedProduct(null)}><X size={20} /></button>
+            <div className="detail-photo">{selectedProduct.image ? <img src={imageSource(selectedProduct.image)} alt={selectedProduct.title} /> : <div className="photo-placeholder"><Camera size={30} /><span>{t("Photo de l’annonce")}</span></div>}</div>
+            <div className="detail-content"><div className="section-kicker">{t(selectedProduct.category)}{t(" · ")}{t(selectedProduct.country)}</div><h2 id="product-detail-title">{selectedProduct.title}</h2><div className="detail-price">{formatPrice(selectedProduct.price, selectedProduct.currency)}</div><p className="detail-description">{selectedProduct.description || t("Le vendeur n’a pas encore ajouté de description.")}</p><div className="detail-seller"><span className="seller-avatar">{selectedProduct.seller.slice(0, 1)}</span><span><strong>{selectedProduct.seller}</strong><small><MapPin size={12} />{t(" ")}{selectedProduct.city}{t(", ")}{t(selectedProduct.country)}</small></span></div>{sellerProfile && <p className="seller-stats">{sellerProfile.followerCount}{t(sellerProfile.followerCount === 1 ? " abonné · " : " abonnés · ")}{sellerProfile.productCount}{t(sellerProfile.productCount === 1 ? " annonce" : " annonces")}</p>}<div className="detail-actions"><button className="button button-outline" onClick={() => toggleFollow(selectedProduct)} disabled={selectedProduct.sellerId === user?.id}>{following.includes(selectedProduct.sellerId) ? t("Boutique suivie") : t("Suivre la boutique")}</button><button className="button button-dark" onClick={() => beginConversation(selectedProduct)} disabled={selectedProduct.sellerId === user?.id}><MessageCircle size={16} />{t(" ")}{selectedProduct.sellerId === user?.id ? t("Ta propre annonce") : t("Écrire au vendeur")}</button></div>{user?.accountType === 'seller' && selectedProduct.sellerId !== user.id && <p className="seller-buyer-note">{t("En tant que vendeur, tu peux aussi acheter auprès d’autres boutiques. Écris au vendeur pour convenir de l’achat.")}</p>}<div className="form-footnote"><ShieldCheck size={15} />{t(" Messagerie privée : seuls les participants ont accès à la conversation.")}</div></div>
           </section>
         </div>
       )}
       {messagesOpen && user && (
         <div className="modal-backdrop messages-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setMessagesOpen(false); }}>
           <section className="messages-modal" role="dialog" aria-modal="true" aria-labelledby="messages-title">
-            <div className="messages-heading"><div><div className="section-kicker">ÉCHANGE ENTRE MEMBRES</div><h2 id="messages-title">Messages</h2></div><button className="icon-button" aria-label="Fermer les messages" onClick={() => setMessagesOpen(false)}><X size={21} /></button></div>
+            <div className="messages-heading"><div><div className="section-kicker">{t("ÉCHANGE ENTRE MEMBRES")}</div><h2 id="messages-title">{t("Messages")}</h2></div><button className="icon-button" aria-label={t("Fermer les messages")} onClick={() => setMessagesOpen(false)}><X size={21} /></button></div>
             <div className="messages-layout">
-              <aside className="conversation-list" aria-label="Conversations">
+              <aside className="conversation-list" aria-label={t("Conversations")}>
                 {safeConversations.length ? safeConversations.map((conversation) => (
-                  <button key={conversation.id} className={`conversation-item ${activeConversationId === conversation.id ? 'selected' : ''}`} onClick={() => selectConversation(conversation)}><span className="seller-avatar">{conversation.otherUser.displayName.slice(0, 1)}</span><span><strong>{conversation.otherUser.displayName}</strong><small>{conversation.latestMessage || 'Nouvelle conversation'}</small></span></button>
-                )) : <p className="conversation-empty">Tes échanges avec les vendeurs apparaîtront ici. Ouvre une annonce et choisis « Écrire au vendeur ».</p>}
+                  <button key={conversation.id} className={`conversation-item ${activeConversationId === conversation.id ? 'selected' : ''}`} onClick={() => selectConversation(conversation)}><span className="seller-avatar">{conversation.otherUser.displayName.slice(0, 1)}</span><span><strong>{conversation.otherUser.displayName}</strong><small>{conversation.latestMessage || t("Nouvelle conversation")}</small></span></button>
+                )) : <p className="conversation-empty">{t("Tes échanges avec les vendeurs apparaîtront ici. Ouvre une annonce et choisis « Écrire au vendeur ».")}</p>}
               </aside>
               <div className="message-thread">
                 {activeConversation ? <>
                   <div className="thread-heading"><span className="seller-avatar">{activeConversation.otherUser.displayName.slice(0, 1)}</span><strong>{activeConversation.otherUser.displayName}</strong></div>
-                  <div className="message-list" aria-live="polite">{safeMessages.map((message) => { const timestamp = new Date(message.createdAt); return <div key={message.id} className={`message-bubble ${message.senderId === user.id ? 'mine' : ''}`}><p>{message.text}</p>{!Number.isNaN(timestamp.getTime()) && <time>{timestamp.toLocaleTimeString('fr', { hour: '2-digit', minute: '2-digit' })}</time>}</div>; })}</div>
-                  <form className="message-compose" onSubmit={sendMessage}><input value={messageText} onChange={(event) => setMessageText(event.target.value)} maxLength="2000" placeholder="Écris ton message…" aria-label="Écrire un message" /><button className="button button-dark" type="submit" aria-label="Envoyer le message" disabled={!messageText.trim()}><Send size={16} /></button></form>
-                </> : <div className="thread-empty"><MessageCircle size={27} /><h3>Écris à un vendeur</h3><p>Choisis une annonce, puis ouvre une conversation privée avec sa boutique.</p><button className="button button-outline" onClick={() => { setMessagesOpen(false); setActiveTab('market'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Explorer le marché</button></div>}
-                <div className="message-security-note"><ShieldCheck size={14} /> Conversation privée, accès réservé aux participants.</div>
-                {messageError && <p className="form-notice" role="alert">{messageError}</p>}
+                  <div className="message-list" aria-live="polite">{safeMessages.map((message) => { const timestamp = new Date(message.createdAt); return <div key={message.id} className={`message-bubble ${message.senderId === user.id ? 'mine' : ''}`}><p>{message.text}</p>{!Number.isNaN(timestamp.getTime()) && <time>{timestamp.toLocaleTimeString(language === 'zh' ? 'zh-CN' : language, { hour: '2-digit', minute: '2-digit' })}</time>}</div>; })}</div>
+                  <form className="message-compose" onSubmit={sendMessage}><input value={messageText} onChange={(event) => setMessageText(event.target.value)} maxLength="2000" placeholder={t("Écris ton message…")} aria-label={t("Écrire un message")} /><button className="button button-dark" type="submit" aria-label={t("Envoyer le message")} disabled={!messageText.trim()}><Send size={16} /></button></form>
+                </> : <div className="thread-empty"><MessageCircle size={27} /><h3>{t("Écris à un vendeur")}</h3><p>{t("Choisis une annonce, puis ouvre une conversation privée avec sa boutique.")}</p><button className="button button-outline" onClick={() => { setMessagesOpen(false); setActiveTab('market'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>{t("Explorer le marché")}</button></div>}
+                <div className="message-security-note"><ShieldCheck size={14} />{t(" Conversation privée, accès réservé aux participants.")}</div>
+                {messageError && <p className="form-notice" role="alert">{t(messageError)}</p>}
               </div>
             </div>
           </section>
         </div>
       )}
-      {notice && !sellOpen && <div className="toast" role="status"><Check size={16} />{notice}</div>}
+      {notice && !sellOpen && <div className="toast" role="status"><Check size={16} />{t(notice)}</div>}
     </div>
   );
 }
