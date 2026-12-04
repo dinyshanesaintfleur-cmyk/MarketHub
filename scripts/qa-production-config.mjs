@@ -31,7 +31,9 @@ const cases = [
   ['accepts the HTTPS public URL as its own exact trusted origin', () => assert.equal(assertProductionConfig({ ...validEnv, APP_ORIGINS: 'capacitor://localhost' }, databaseUrl).publicOrigin, 'https://markethub.example')],
   ['requires production password-recovery email settings', () => assert.throws(() => assertProductionConfig({ ...validEnv, RESEND_API_KEY: '' }, databaseUrl), /RESEND_API_KEY/)],
   ['accepts the full MarketHub database schema before startup', async () => {
-    const db = { prepare: () => ({ all: async () => REQUIRED_POSTGRES_TABLES.map((table_name) => ({ table_name })) }) };
+    const db = { prepare: (sql) => sql.includes('information_schema.columns')
+      ? { get: async () => ({ present: 1 }) }
+      : { all: async () => REQUIRED_POSTGRES_TABLES.map((table_name) => ({ table_name })) } };
     assert.equal(await assertPostgresSchema(db), true);
   }],
   ['accepts a restricted PostgreSQL runtime role', async () => {
@@ -45,6 +47,12 @@ const cases = [
   ['rejects an incomplete database schema before startup', async () => {
     const db = { prepare: () => ({ all: async () => [{ table_name: 'users' }] }) };
     await assert.rejects(assertPostgresSchema(db), /schema is incomplete.*sessions/);
+  }],
+  ['rejects a database schema missing the online-presence column', async () => {
+    const db = { prepare: (sql) => sql.includes('information_schema.columns')
+      ? { get: async () => null }
+      : { all: async () => REQUIRED_POSTGRES_TABLES.map((table_name) => ({ table_name })) } };
+    await assert.rejects(assertPostgresSchema(db), /missing public\.users\.last_seen_at/);
   }],
   ['production server fails before connecting if recovery email is not configured', () => {
     const child = spawnSync(process.execPath, ['server/index.js'], {
