@@ -4,17 +4,20 @@ import {
   ArrowDownUp,
   ArrowRight,
   BadgeCheck,
+  Bookmark,
   Camera,
   Check,
   ChevronDown,
   Eye,
   EyeOff,
   Heart,
+  Home,
   MapPin,
   MessageCircle,
   Menu,
   Send,
   Search,
+  Settings,
   ShieldCheck,
   Sparkles,
   Store,
@@ -22,6 +25,7 @@ import {
   X,
   UserRound,
   LogOut,
+  Users,
 } from 'lucide-react';
 
 const categories = [
@@ -181,6 +185,8 @@ export default function App() {
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [sellerProfile, setSellerProfile] = useState(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const menuPanelRef = useRef(null);
+  const menuToggleRef = useRef(null);
   const [activeTab, setActiveTab] = useState('feed');
   const [feedAction, setFeedAction] = useState(null);
   const [feedRefresh, setFeedRefresh] = useState(0);
@@ -245,6 +251,41 @@ export default function App() {
     return () => document.removeEventListener('pointerdown', closeOnOutsideClick);
   }, [globalSearchOpen]);
 
+  useEffect(() => {
+    if (!mobileMenuOpen) return undefined;
+    const previousFocus = document.activeElement;
+    const panel = menuPanelRef.current;
+    const focusable = () => [...(panel?.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])') || [])];
+    focusable()[0]?.focus();
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setMobileMenuOpen(false);
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const items = focusable();
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = previousOverflow;
+      previousFocus?.focus?.();
+    };
+  }, [mobileMenuOpen]);
+
   const countries = useMemo(
     () => ['Partout', ...new Set(products.map((product) => product.country))],
     [products],
@@ -272,6 +313,21 @@ export default function App() {
     setAuthOpen(true);
   }
 
+  async function requireSignedInSession(intent) {
+    if (user) return { user, following, settings: privacySettings };
+    try {
+      const session = await api('/session');
+      if (session.user) {
+        setUser(session.user);
+        setFollowing(session.following || []);
+        setPrivacySettings(session.settings || defaultPrivacySettings);
+        return session;
+      }
+    } catch { /* Show sign-in below; do not confuse a session lookup failure with a new account. */ }
+    requireAccount('login', intent);
+    return null;
+  }
+
   function openSell() {
     if (!user) return requireAccount('register', { type: 'sell' });
     if (user.accountType !== 'seller') {
@@ -289,10 +345,56 @@ export default function App() {
     setAccountTypeOpen(true);
   }
 
-  function openPrivacySettings() {
-    setSettingsDraft({ ...privacySettings });
+  async function openPrivacySettings() {
+    const session = await requireSignedInSession({ type: 'settings' });
+    if (!session) return;
+    setSettingsDraft({ ...(session.settings || privacySettings || defaultPrivacySettings) });
     setSettingsError('');
     setSettingsOpen(true);
+  }
+
+  function openMenuSection(tab) {
+    setMobileMenuOpen(false);
+    setShowFavorites(false);
+    setShowFollowing(false);
+    setActiveTab(tab);
+    if (tab === 'feed') setFeedAction({ type: 'home-feed', nonce: Date.now() });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function openMenuFavorites() {
+    setMobileMenuOpen(false);
+    setActiveTab('market');
+    setShowFavorites(true);
+    setShowFollowing(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  async function openMenuFollowing() {
+    setMobileMenuOpen(false);
+    setActiveTab('market');
+    const session = await requireSignedInSession({ type: 'following' });
+    if (!session) return;
+    setShowFollowing(true);
+    setShowFavorites(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  async function openMenuProfile() {
+    setMobileMenuOpen(false);
+    await openProfileFeed();
+  }
+
+  async function openMenuAccountType() {
+    setMobileMenuOpen(false);
+    const session = await requireSignedInSession({ type: 'account-type' });
+    if (!session) return;
+    showAccountTypeSettings(session.user.accountType);
+  }
+
+  async function openMenuMessages() {
+    setMobileMenuOpen(false);
+    await openMessages();
   }
 
   async function savePrivacySettings(event) {
@@ -339,20 +441,9 @@ export default function App() {
 
   async function openProfileFeed() {
     setActiveTab('feed');
-    let activeUser = user;
-    if (!activeUser) {
-      try {
-        const session = await api('/session');
-        activeUser = session.user || null;
-        if (activeUser) {
-          setUser(activeUser);
-          setFollowing(session.following || []);
-          setPrivacySettings(session.settings || defaultPrivacySettings);
-        }
-      } catch { /* Keep the profile button usable even when session recovery is unavailable. */ }
-    }
-    if (!activeUser) return requireAccount('login', { type: 'profile' });
-    setFeedAction({ type: 'profile', profile: activeUser, nonce: Date.now() });
+    const session = await requireSignedInSession({ type: 'profile' });
+    if (!session) return;
+    setFeedAction({ type: 'profile', profile: session.user, nonce: Date.now() });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -478,6 +569,7 @@ export default function App() {
     setActiveConversationId('');
     setMessages([]);
     setPendingIntent(null);
+    setMobileMenuOpen(false);
     setNotice('Tu es déconnecté.');
     window.setTimeout(() => setNotice(''), 3000);
   }
@@ -505,7 +597,8 @@ export default function App() {
   }
 
   async function openMessages() {
-    if (!user) return requireAccount('login', { type: 'messages' });
+    const session = await requireSignedInSession({ type: 'messages' });
+    if (!session) return;
     setMessageError('');
     setMessagesOpen(true);
     try {
@@ -600,6 +693,14 @@ export default function App() {
     if (intent.type === 'following') {
       setShowFollowing(true);
       setShowFavorites(false);
+      return;
+    }
+    if (intent.type === 'settings') {
+      await openPrivacySettings();
+      return;
+    }
+    if (intent.type === 'account-type') {
+      showAccountTypeSettings(session.user?.accountType || 'buyer');
       return;
     }
     if (intent.type === 'follow') {
@@ -770,6 +871,16 @@ export default function App() {
   return (
     <div className="app-shell">
       <header className="site-header">
+        <button
+          ref={menuToggleRef}
+          className="icon-button menu-toggle"
+          aria-label={mobileMenuOpen ? 'Fermer le menu Markethub' : 'Ouvrir le menu Markethub'}
+          aria-expanded={mobileMenuOpen}
+          aria-controls="markethub-menu"
+          onClick={() => setMobileMenuOpen((open) => !open)}
+        >
+          {mobileMenuOpen ? <X size={21} /> : <Menu size={21} />}
+        </button>
         <a className="brand" href="#top" onClick={() => setActiveTab('feed')} aria-label="Markethub, accueil">
           <img className="brand-mark" src="/markethub.svg" alt="" />
           <span className="brand-name">market<span>hub</span></span>
@@ -799,7 +910,7 @@ export default function App() {
             </>}
           </div>}
         </div>
-        <nav className={`main-nav ${mobileMenuOpen ? 'is-open' : ''}`} aria-label="Navigation principale">
+        <nav className="main-nav" aria-label="Navigation principale">
           <button className={`nav-link ${activeTab === 'feed' ? 'active' : ''}`} onClick={() => { setActiveTab('feed'); setFeedAction({ type: 'home-feed', nonce: Date.now() }); setMobileMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Fil d’actualité</button>
           <button className={`nav-link ${activeTab === 'market' ? 'active' : ''}`} onClick={() => { setActiveTab('market'); setMobileMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Marché</button>
         </nav>
@@ -820,11 +931,49 @@ export default function App() {
           <button className="button button-dark header-sell" onClick={activeTab === 'feed' ? openFeedComposer : openSell}>
             <Tag size={15} /> {activeTab === 'feed' ? 'Créer' : 'Vendre un article'}
           </button>
-          <button className="icon-button menu-toggle" aria-label={mobileMenuOpen ? 'Fermer le menu' : 'Ouvrir le menu'} onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>
-            {mobileMenuOpen ? <X size={21} /> : <Menu size={21} />}
-          </button>
         </div>
       </header>
+
+      {mobileMenuOpen && <div className="app-menu-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setMobileMenuOpen(false); }}>
+        <section className="app-menu-panel" id="markethub-menu" ref={menuPanelRef} role="dialog" aria-modal="true" aria-labelledby="app-menu-title">
+          <div className="app-menu-heading">
+            <div><span className="section-kicker">MARKETHUB</span><h2 id="app-menu-title">Menu</h2></div>
+            <button className="icon-button app-menu-close" aria-label="Fermer le menu" onClick={() => setMobileMenuOpen(false)}><X size={20} /></button>
+          </div>
+          {user ? <div className="app-menu-account">
+            <span className="app-menu-avatar">{user.displayName?.slice(0, 1)?.toUpperCase() || <UserRound size={20} />}</span>
+            <div className="app-menu-account-copy"><strong>{user.displayName}</strong><small>{user.accountType === 'seller' ? 'Compte vendeur' : 'Utilisateur normal'}</small></div>
+            <button type="button" className="app-menu-profile" onClick={() => void openMenuProfile()}>Mon profil <ArrowRight size={14} /></button>
+          </div> : <div className="app-menu-account app-menu-guest">
+            <span className="app-menu-avatar"><UserRound size={20} /></span>
+            <div className="app-menu-account-copy"><strong>Bienvenue sur Markethub</strong><small>Connecte-toi pour retrouver ton espace.</small></div>
+            <button type="button" className="app-menu-profile" onClick={() => { setMobileMenuOpen(false); requireAccount('login'); }}>Connexion <ArrowRight size={14} /></button>
+          </div>}
+          <nav className="app-menu-nav" aria-label="Menu Markethub">
+            <div className="app-menu-group">
+              <span className="app-menu-label">Découvrir</span>
+              <button type="button" className="app-menu-item" onClick={() => openMenuSection('feed')}><Home size={18} /><span>Fil d’actualité</span></button>
+              <button type="button" className="app-menu-item" onClick={() => openMenuSection('market')}><Store size={18} /><span>Marché</span></button>
+              <button type="button" className="app-menu-item" onClick={openMenuMessages}><MessageCircle size={18} /><span>Messages</span></button>
+            </div>
+            <div className="app-menu-group">
+              <span className="app-menu-label">Mon espace</span>
+              <button type="button" className="app-menu-item" onClick={() => void openMenuProfile()}><UserRound size={18} /><span>Profil</span></button>
+              <button type="button" className="app-menu-item" onClick={() => void openMenuFollowing()}><Users size={18} /><span>Mes boutiques suivies</span></button>
+              <button type="button" className="app-menu-item" onClick={openMenuFavorites}><Bookmark size={18} /><span>Mes favoris</span><span className="app-menu-count">{favorites.length}</span></button>
+            </div>
+            <div className="app-menu-group app-menu-settings-group">
+              <span className="app-menu-label">Compte et préférences</span>
+              <button type="button" className="app-menu-item" onClick={() => void openMenuAccountType()}><Users size={18} /><span>Changer de type de compte</span><small>{user?.accountType === 'seller' ? 'Vendeur' : user ? 'Utilisateur' : 'Vendeur ou utilisateur'}</small></button>
+              <button type="button" className="app-menu-item" onClick={() => { setMobileMenuOpen(false); void openPrivacySettings(); }}><Settings size={18} /><span>Paramètres et confidentialité</span></button>
+            </div>
+          </nav>
+          <div className="app-menu-footer">
+            {user ? <button type="button" className="app-menu-logout" onClick={() => { setMobileMenuOpen(false); void logout(); }}><LogOut size={17} /> Se déconnecter</button> : <button type="button" className="button button-dark app-menu-create" onClick={() => { setMobileMenuOpen(false); requireAccount('register'); }}>Créer un compte <ArrowRight size={15} /></button>}
+            <p>Ta confidentialité et tes conversations restent sous ton contrôle.</p>
+          </div>
+        </section>
+      </div>}
 
       {activeTab === 'feed' ? <SocialFeed
         api={api}
