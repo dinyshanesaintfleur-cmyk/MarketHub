@@ -11,6 +11,11 @@ export async function assertPostgresSchema(db) {
   const present = new Set(tables.map((row) => row.table_name));
   const missing = REQUIRED_POSTGRES_TABLES.filter((table) => !present.has(table));
   if (missing.length) throw new Error(`Supabase schema is incomplete; missing required tables: ${missing.join(', ')}.`);
+  const presenceColumn = await db.prepare(`
+    SELECT 1 AS present FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'last_seen_at'
+  `).get();
+  if (!presenceColumn) throw new Error('Supabase schema is missing public.users.last_seen_at; apply the Markethub user presence migration.');
   return true;
 }
 

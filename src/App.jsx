@@ -136,6 +136,21 @@ function formatPrice(value, currency) {
   }
 }
 
+function presenceLabel(lastSeenAt, language, t) {
+  const timestamp = Date.parse(lastSeenAt || '');
+  if (!Number.isFinite(timestamp)) return { online: false, label: t('Hors ligne') };
+  const elapsed = Math.max(0, Date.now() - timestamp);
+  if (elapsed <= 90_000) return { online: true, label: t('En ligne') };
+
+  const locale = language === 'zh' ? 'zh-CN' : language;
+  const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style: 'short' });
+  const minutes = Math.floor(elapsed / 60_000);
+  if (minutes < 60) return { online: false, label: `${t('Dernière activité : ')}${relative.format(-minutes, 'minute')}` };
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return { online: false, label: `${t('Dernière activité : ')}${relative.format(-hours, 'hour')}` };
+  return { online: false, label: `${t('Dernière activité : ')}${relative.format(-Math.floor(hours / 24), 'day')}` };
+}
+
 export default function App() {
   const { language, setLanguage, t } = useLanguage();
   const resetTokenFromUrl = new URLSearchParams(window.location.search).get('resetToken') || '';
@@ -202,6 +217,30 @@ export default function App() {
     url.searchParams.delete('resetToken');
     window.history.replaceState({}, document.title, `${url.pathname}${url.search}${url.hash}`);
   }, []);
+
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    let active = true;
+    let sending = false;
+    const heartbeat = () => {
+      if (!active || sending || document.visibilityState === 'hidden') return;
+      sending = true;
+      api('/presence', { method: 'POST' }).catch(() => {}).finally(() => { sending = false; });
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') heartbeat();
+    };
+    heartbeat();
+    const timer = window.setInterval(heartbeat, 30_000);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('focus', heartbeat);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('focus', heartbeat);
+    };
+  }, [user?.id]);
 
   useEffect(() => {
     let active = true;
@@ -1198,13 +1237,14 @@ export default function App() {
             <div className="messages-heading"><div><div className="section-kicker">{t("ÉCHANGE ENTRE MEMBRES")}</div><h2 id="messages-title">{t("Messages")}</h2></div><button className="icon-button" aria-label={t("Fermer les messages")} onClick={() => setMessagesOpen(false)}><X size={21} /></button></div>
             <div className="messages-layout">
               <aside className="conversation-list" aria-label={t("Conversations")}>
-                {safeConversations.length ? safeConversations.map((conversation) => (
-                  <button key={conversation.id} className={`conversation-item ${activeConversationId === conversation.id ? 'selected' : ''}`} onClick={() => selectConversation(conversation)}><span className="seller-avatar">{conversation.otherUser.displayName.slice(0, 1)}</span><span><strong>{conversation.otherUser.displayName}</strong><small>{conversation.latestMessage || t("Nouvelle conversation")}</small></span></button>
-                )) : <p className="conversation-empty">{t("Tes échanges avec les vendeurs apparaîtront ici. Ouvre une annonce et choisis « Écrire au vendeur ».")}</p>}
+                {safeConversations.length ? safeConversations.map((conversation) => {
+                  const presence = presenceLabel(conversation.otherUser.lastSeenAt, language, t);
+                  return <button key={conversation.id} className={`conversation-item ${activeConversationId === conversation.id ? 'selected' : ''}`} onClick={() => selectConversation(conversation)}><span className="seller-avatar presence-avatar">{conversation.otherUser.displayName.slice(0, 1)}{presence.online && <i className="presence-avatar-dot" aria-hidden="true" />}</span><span><strong>{conversation.otherUser.displayName}</strong><small className={`presence-line ${presence.online ? 'is-online' : ''}`}><i className="presence-dot" aria-hidden="true" />{presence.label}</small><small>{conversation.latestMessage || t("Nouvelle conversation")}</small></span></button>;
+                }) : <p className="conversation-empty">{t("Tes échanges avec les vendeurs apparaîtront ici. Ouvre une annonce et choisis « Écrire au vendeur ».")}</p>}
               </aside>
               <div className="message-thread">
                 {activeConversation ? <>
-                  <div className="thread-heading"><span className="seller-avatar">{activeConversation.otherUser.displayName.slice(0, 1)}</span><strong>{activeConversation.otherUser.displayName}</strong></div>
+                  <div className="thread-heading"><span className="seller-avatar">{activeConversation.otherUser.displayName.slice(0, 1)}</span><span className="thread-contact"><strong>{activeConversation.otherUser.displayName}</strong>{(() => { const presence = presenceLabel(activeConversation.otherUser.lastSeenAt, language, t); return <small className={`presence-line ${presence.online ? 'is-online' : ''}`} role="status"><i className="presence-dot" aria-hidden="true" />{presence.label}</small>; })()}</span></div>
                   <div className="message-list" aria-live="polite">{safeMessages.map((message) => { const timestamp = new Date(message.createdAt); return <div key={message.id} className={`message-bubble ${message.senderId === user.id ? 'mine' : ''}`}><p>{message.text}</p>{!Number.isNaN(timestamp.getTime()) && <time>{timestamp.toLocaleTimeString(language === 'zh' ? 'zh-CN' : language, { hour: '2-digit', minute: '2-digit' })}</time>}</div>; })}</div>
                   <form className="message-compose" onSubmit={sendMessage}><input value={messageText} onChange={(event) => setMessageText(event.target.value)} maxLength="2000" placeholder={t("Écris ton message…")} aria-label={t("Écrire un message")} /><button className="button button-dark" type="submit" aria-label={t("Envoyer le message")} disabled={!messageText.trim()}><Send size={16} /></button></form>
                 </> : <div className="thread-empty"><MessageCircle size={27} /><h3>{t("Écris à un vendeur")}</h3><p>{t("Choisis une annonce, puis ouvre une conversation privée avec sa boutique.")}</p><button className="button button-outline" onClick={() => { setMessagesOpen(false); setActiveTab('market'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>{t("Explorer le marché")}</button></div>}

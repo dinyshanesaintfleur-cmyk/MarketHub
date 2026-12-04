@@ -269,9 +269,17 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .conversation-item > span:last-child { min-width: 0; display: grid; gap: 4px; }
 .conversation-item strong { font-size: 10px; }
 .conversation-item small { overflow: hidden; color: #888d84; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.presence-line { display: inline-flex; align-items: center; gap: 5px; color: #858a81 !important; white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
+.presence-line.is-online { color: #27854a !important; }
+.presence-dot, .presence-avatar-dot { flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%; background: #a4a99f; }
+.presence-line.is-online .presence-dot, .presence-avatar-dot { background: #36a260; }
+.presence-avatar { position: relative; }
+.presence-avatar-dot { position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border: 2px solid #fbfaf6; }
 .conversation-empty { padding: 17px 10px; color: #858a81; font-size: 10px; line-height: 1.6; }
 .message-thread { min-width: 0; display: flex; flex-direction: column; padding: 0 18px 14px; }
 .thread-heading { min-height: 56px; display: flex; align-items: center; gap: 9px; border-bottom: 1px solid var(--line); font-size: 11px; }
+.thread-contact { display: grid; gap: 4px; min-width: 0; }
+.thread-contact .presence-line { font-size: 9px; font-weight: 400; }
 .message-list { min-height: 0; flex: 1; overflow-y: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 9px; padding: 16px 4px; }
 .message-bubble { max-width: 78%; padding: 9px 12px 6px; border-radius: 4px 12px 12px 12px; background: #eeefe8; color: #344137; }
 .message-bubble.mine { align-self: flex-end; border-radius: 12px 4px 12px 12px; background: var(--green); color: white; }

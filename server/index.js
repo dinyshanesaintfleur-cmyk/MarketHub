@@ -98,6 +98,7 @@ db.exec(`
     discoverable INTEGER NOT NULL DEFAULT 1 CHECK(discoverable IN (0,1)),
     show_country INTEGER NOT NULL DEFAULT 1 CHECK(show_country IN (0,1)),
     message_permission TEXT NOT NULL DEFAULT 'everyone' CHECK(message_permission IN ('everyone','following','nobody')),
+    last_seen_at TEXT,
     created_at TEXT NOT NULL,
     is_demo INTEGER NOT NULL DEFAULT 0
   );
@@ -203,6 +204,9 @@ if (!userColumns.has('show_country')) {
 }
 if (!userColumns.has('message_permission')) {
   db.exec("ALTER TABLE users ADD COLUMN message_permission TEXT NOT NULL DEFAULT 'everyone' CHECK(message_permission IN ('everyone','following','nobody'))");
+}
+if (!userColumns.has('last_seen_at')) {
+  db.exec('ALTER TABLE users ADD COLUMN last_seen_at TEXT');
 }
 db.prepare("UPDATE users SET account_type = 'seller' WHERE is_demo = 1").run();
 db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(new Date().toISOString());
@@ -513,6 +517,16 @@ app.get('/api/session', async (req, res) => {
   if (!req.user) return res.json({ user: null, following: [] });
   const following = (await db.prepare('SELECT followed_id FROM follows WHERE follower_id = ?').all(req.user.id)).map((row) => row.followed_id);
   res.json({ user: publicUser(req.user), following, settings: privacySettings(req.user) });
+});
+
+app.post('/api/presence', requireAuth, async (req, res, next) => {
+  try {
+    const lastSeenAt = new Date().toISOString();
+    await db.prepare('UPDATE users SET last_seen_at = ? WHERE id = ?').run(lastSeenAt, req.user.id);
+    res.json({ lastSeenAt });
+  } catch (error) {
+    next(error);
+  }
 });
 
 app.post('/api/register', authLimiter, async (req, res, next) => {
@@ -975,19 +989,21 @@ app.post('/api/conversations', requireAuth, async (req, res) => {
 });
 
 app.get('/api/conversations', requireAuth, async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
   const rows = (await db.prepare(`SELECT c.id,c.created_at,
     CASE WHEN c.participant_a=? THEN b.id ELSE a.id END AS other_id,
     CASE WHEN c.participant_a=? THEN b.display_name ELSE a.display_name END AS other_name,
+    CASE WHEN c.participant_a=? THEN b.last_seen_at ELSE a.last_seen_at END AS other_last_seen,
     (SELECT m.id FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS latest_id,
     (SELECT m.ciphertext FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS latest_ciphertext,
     (SELECT m.iv FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS latest_iv,
     (SELECT m.auth_tag FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS latest_tag,
     (SELECT m.created_at FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS latest_at
     FROM conversations c JOIN users a ON a.id=c.participant_a JOIN users b ON b.id=c.participant_b
-    WHERE c.participant_a=? OR c.participant_b=? ORDER BY COALESCE(latest_at,c.created_at) DESC`).all(req.user.id, req.user.id, req.user.id, req.user.id));
+    WHERE c.participant_a=? OR c.participant_b=? ORDER BY COALESCE(latest_at,c.created_at) DESC`).all(req.user.id, req.user.id, req.user.id, req.user.id, req.user.id));
   const conversations = rows.map((row) => ({
     id: row.id,
-    otherUser: { id: row.other_id, displayName: row.other_name },
+    otherUser: { id: row.other_id, displayName: row.other_name, lastSeenAt: row.other_last_seen || null },
     latestMessage: row.latest_id ? decryptMessage({ ciphertext: row.latest_ciphertext, iv: row.latest_iv, auth_tag: row.latest_tag }) : '',
     updatedAt: row.latest_at || row.created_at,
   }));
@@ -1000,6 +1016,7 @@ async function participantConversation(conversationId, userId) {
 }
 
 app.get('/api/conversations/:conversationId/messages', requireAuth, async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
   const conversation = await participantConversation(req.params.conversationId, req.user.id);
   if (!conversation) return res.status(404).json({ error: 'Conversation introuvable.' });
   const messages = (await db.prepare(`SELECT id,sender_id,ciphertext,iv,auth_tag,created_at FROM messages

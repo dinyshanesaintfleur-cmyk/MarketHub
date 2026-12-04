@@ -109,6 +109,8 @@ const entries = [
   ['Messagerie privée : seuls les participants ont accès à la conversation.', 'Private messaging: only participants can access this conversation.', '私信仅对话参与者可访问。'],
   ['ÉCHANGE ENTRE MEMBRES', 'MEMBER MESSAGES', '会员消息'], ['Fermer les messages', 'Close messages', '关闭消息'],
   ['Conversations', 'Conversations', '对话'],
+  ['En ligne', 'Online', '在线'], ['Hors ligne', 'Offline', '离线'],
+  ['Dernière activité : ', 'Last active: ', '最近活跃：'],
   ['Tes échanges avec les vendeurs apparaîtront ici. Ouvre une annonce et choisis « Écrire au vendeur ».', 'Your chats with sellers will appear here. Open a listing and choose “Message seller”.', '你与卖家的对话会显示在这里。打开商品并选择“联系卖家”。'],
   ['Écris ton message…', 'Write your message…', '输入消息…'], ['Écrire un message', 'Write a message', '撰写消息'],
   ['Envoyer le message', 'Send message', '发送消息'], ['Écris à un vendeur', 'Message a seller', '联系卖家'],
