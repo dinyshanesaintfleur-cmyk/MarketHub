@@ -1,6 +1,9 @@
 .env
 .env.*
 !.env.example
+secrets/
+backups/
+.caddy.env
 node_modules
 dist
 data

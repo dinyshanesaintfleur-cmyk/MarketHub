@@ -2,20 +2,20 @@ import 'dotenv/config';
 import { assertSupabaseProjectRef } from './supabase-project-ref.mjs';
 import { createPostgresDatabase } from '../server/postgres-database.js';
 
-const projectRef = 'rmmpadzgkuizshobvshl';
+const projectRef = process.env.RINIVO_SUPABASE_PROJECT_REF;
 const requiredTables = [
   'users', 'sessions', 'password_reset_tokens', 'products', 'follows',
   'conversations', 'messages', 'posts', 'post_likes', 'post_comments', 'stories',
 ];
 
 const auditDatabaseUrl = process.env.DATABASE_URL;
-const runtimeDatabaseUrl = process.env.MARKETHUB_RUNTIME_DATABASE_URL;
+const runtimeDatabaseUrl = process.env.RINIVO_RUNTIME_DATABASE_URL;
 if (!auditDatabaseUrl) {
   console.error('DATABASE_URL (private audit connection) is missing; no database connection was attempted.');
   process.exit(1);
 }
-if (process.env.MARKETHUB_SUPABASE_PROJECT_REF !== projectRef) {
-  console.error(`MARKETHUB_SUPABASE_PROJECT_REF must be ${projectRef}; no database connection was attempted.`);
+if (!/^[a-z0-9]{20}$/.test(projectRef || '')) {
+  console.error('RINIVO_SUPABASE_PROJECT_REF must be a 20-character project reference; no database connection was attempted.');
   process.exit(1);
 }
 
@@ -107,7 +107,7 @@ try {
     && !runtimeRole?.is_superuser && !runtimeRole?.bypasses_rls && !runtimeRole?.can_create_roles;
   const result = {
     projectRef,
-    runtimeCredentialConfigured: Boolean(process.env.MARKETHUB_RUNTIME_DATABASE_URL),
+    runtimeCredentialConfigured: Boolean(process.env.RINIVO_RUNTIME_DATABASE_URL),
     tlsCertificateVerified: true,
     tablesPresent: allTablesPresent,
     tableCount: tables.length,

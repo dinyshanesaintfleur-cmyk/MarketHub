@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import SocialFeed from './SocialFeed.jsx';
 import { useLanguage } from './i18n.js';
 import {
@@ -22,6 +23,7 @@ import {
   ShieldCheck,
   Sparkles,
   Store,
+  Trash2,
   Tag,
   X,
   UserRound,
@@ -91,14 +93,23 @@ const sampleProducts = [
 ];
 
 const currencies = ['USD', 'HTG', 'EUR', 'CAD', 'DOP'];
-const favoritesKey = 'markethub-favorites-v1';
+const favoritesKey = 'rinivo-favorites-v1';
+const legacyFavoritesKey = 'markethub-favorites-v1';
 const defaultPrivacySettings = { discoverable: true, showCountry: true, messagePermission: 'everyone' };
-const apiBase = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+const apiBase = (import.meta.env.DEV ? '' : import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+const supabasePublishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || '';
 
 async function api(path, options = {}) {
+  if (Capacitor.isNativePlatform() && !apiBase) {
+    throw new Error('L’adresse du serveur Rinivo n’est pas configurée dans cette version.');
+  }
+  if (/\.supabase\.co\/functions\/v1\//i.test(apiBase) && !supabasePublishableKey) {
+    throw new Error('La clé publique Supabase manque dans cette version de Rinivo.');
+  }
   const method = options.method || 'GET';
-  const headers = {};
+  const headers = supabasePublishableKey ? { apikey: supabasePublishableKey } : {};
   if (method !== 'GET') {
+    // Keep the header accepted by the currently deployed Edge route until the Rinivo route is live.
     headers['X-Markethub-Request'] = '1';
     if (options.body !== undefined) headers['Content-Type'] = 'application/json';
   }
@@ -112,7 +123,7 @@ async function api(path, options = {}) {
     });
   } catch (error) {
     if (error instanceof TypeError || error?.message === 'Failed to fetch') {
-      throw new Error('Connexion au serveur impossible. Vérifie ta connexion Internet et réessaie.');
+      throw new Error('Impossible de joindre le serveur Rinivo. Vérifie que son API est en ligne et que son adresse est configurée.');
     }
     throw error;
   }
@@ -156,7 +167,13 @@ export default function App() {
   const resetTokenFromUrl = new URLSearchParams(window.location.search).get('resetToken') || '';
   const [products, setProducts] = useState(sampleProducts);
   const [favorites, setFavorites] = useState(() => {
-    try { return JSON.parse(localStorage.getItem(favoritesKey) || '[]'); } catch { return []; }
+    try {
+      const current = localStorage.getItem(favoritesKey);
+      const previous = current === null ? localStorage.getItem(legacyFavoritesKey) : null;
+      const saved = current ?? previous ?? '[]';
+      if (current === null && previous !== null) localStorage.setItem(favoritesKey, previous);
+      return JSON.parse(saved);
+    } catch { return []; }
   });
   const [user, setUser] = useState(null);
   const [following, setFollowing] = useState([]);
@@ -199,6 +216,7 @@ export default function App() {
   const [messages, setMessages] = useState([]);
   const [messageText, setMessageText] = useState('');
   const [messageError, setMessageError] = useState('');
+  const [deletingMessageId, setDeletingMessageId] = useState('');
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [sellerProfile, setSellerProfile] = useState(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -255,7 +273,7 @@ export default function App() {
     const productLoad = api('/products').then((market) => {
       if (active) setProducts(market.products || []);
     }).catch(() => {
-      if (active) setApiError('Le serveur Markethub est indisponible. Les annonces affichées sont un aperçu.');
+      if (active) setApiError('Le serveur Rinivo est indisponible. Les annonces affichées sont un aperçu.');
     });
     Promise.allSettled([sessionLoad, productLoad]).finally(() => {
       if (active) setApiReady(true);
@@ -579,7 +597,7 @@ export default function App() {
       setFollowing(result.following || []);
       setPrivacySettings(result.settings || defaultPrivacySettings);
       setAuthOpen(false);
-      setNotice(authMode === 'register' ? 'Ton compte Markethub est prêt.' : 'Tu es connecté.');
+      setNotice(authMode === 'register' ? 'Ton compte Rinivo est prêt.' : 'Tu es connecté.');
       setAuthSuccess('');
       window.setTimeout(() => setNotice(''), 3500);
       const intent = pendingIntent;
@@ -812,6 +830,24 @@ export default function App() {
     try { await refreshConversations(); } catch { /* A saved message stays successful if refreshing the inbox fails. */ }
   }
 
+  async function deleteMessage(message) {
+    if (!activeConversationId || message.senderId !== user?.id || deletingMessageId) return;
+    if (!window.confirm(t("Supprimer ce message ?"))) return;
+    setDeletingMessageId(message.id);
+    setMessageError('');
+    try {
+      await api(`/conversations/${encodeURIComponent(activeConversationId)}/messages/${encodeURIComponent(message.id)}`, { method: 'DELETE' });
+      setMessages((current) => current.filter((item) => item.id !== message.id));
+      setNotice('Message supprimé.');
+      window.setTimeout(() => setNotice(''), 3000);
+      try { await refreshConversations(); } catch { /* Deletion remains complete if the inbox refresh fails. */ }
+    } catch (error) {
+      setMessageError(error.message || 'Le message n’a pas pu être supprimé.');
+    } finally {
+      setDeletingMessageId('');
+    }
+  }
+
   useEffect(() => {
     if (!messagesOpen || !user) return undefined;
     let active = true;
@@ -888,7 +924,7 @@ export default function App() {
     setShowFavorites(false);
     setQuery('');
     setSellOpen(false);
-    setNotice('Ton annonce est publiée sur Markethub.');
+    setNotice('Ton annonce est publiée sur Rinivo.');
     window.setTimeout(() => setNotice(''), 4000);
     formElement.reset();
     setPhotoPreview('');
@@ -915,16 +951,16 @@ export default function App() {
         <button
           ref={menuToggleRef}
           className="icon-button menu-toggle"
-          aria-label={t(mobileMenuOpen ? 'Fermer le menu Markethub' : 'Ouvrir le menu Markethub')}
+          aria-label={t(mobileMenuOpen ? 'Fermer le menu Rinivo' : 'Ouvrir le menu Rinivo')}
           aria-expanded={mobileMenuOpen}
-          aria-controls="markethub-menu"
+          aria-controls="rinivo-menu"
           onClick={() => setMobileMenuOpen((open) => !open)}
         >
           {mobileMenuOpen ? <X size={21} /> : <Menu size={21} />}
         </button>
-        <a className="brand" href="#top" onClick={() => setActiveTab('feed')} aria-label={t("Markethub, accueil")}>
-          <img className="brand-mark" src="/markethub.svg" alt="" />
-          <span className="brand-name">{t("market")}<span>{t("hub")}</span></span>
+        <a className="brand" href="#top" onClick={() => setActiveTab('feed')} aria-label={t("Rinivo, accueil")}>
+          <img className="brand-mark" src="/rinivo.svg" alt="" />
+          <span className="brand-name">Rinivo</span>
         </a>
         <div className="global-search-wrap" ref={globalSearchWrapRef}>
           <form className="global-search" role="search" onSubmit={submitGlobalSearch}>
@@ -976,9 +1012,9 @@ export default function App() {
       </header>
 
       {mobileMenuOpen && <div className="app-menu-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setMobileMenuOpen(false); }}>
-        <section className="app-menu-panel" id="markethub-menu" ref={menuPanelRef} role="dialog" aria-modal="true" aria-labelledby="app-menu-title">
+        <section className="app-menu-panel" id="rinivo-menu" ref={menuPanelRef} role="dialog" aria-modal="true" aria-labelledby="app-menu-title">
           <div className="app-menu-heading">
-            <div><span className="section-kicker">{t("MARKETHUB")}</span><h2 id="app-menu-title">{t("Menu")}</h2></div>
+            <div><span className="section-kicker">RINIVO</span><h2 id="app-menu-title">{t("Menu")}</h2></div>
             <button className="icon-button app-menu-close" aria-label={t("Fermer le menu")} onClick={() => setMobileMenuOpen(false)}><X size={20} /></button>
           </div>
           <label className="app-menu-language">
@@ -993,10 +1029,10 @@ export default function App() {
             <button type="button" className="app-menu-profile" onClick={() => void openMenuProfile()}>{t("Mon profil ")}<ArrowRight size={14} /></button>
           </div> : <div className="app-menu-account app-menu-guest">
             <span className="app-menu-avatar"><UserRound size={20} /></span>
-            <div className="app-menu-account-copy"><strong>{t("Bienvenue sur Markethub")}</strong><small>{t("Connecte-toi pour retrouver ton espace.")}</small></div>
+            <div className="app-menu-account-copy"><strong>{t("Bienvenue sur Rinivo")}</strong><small>{t("Connecte-toi pour retrouver ton espace.")}</small></div>
             <button type="button" className="app-menu-profile" onClick={() => { setMobileMenuOpen(false); requireAccount('login'); }}>{t("Connexion ")}<ArrowRight size={14} /></button>
           </div>}
-          <nav className="app-menu-nav" aria-label={t("Menu Markethub")}>
+          <nav className="app-menu-nav" aria-label={t("Menu Rinivo")}>
             <div className="app-menu-group">
               <span className="app-menu-label">{t("Découvrir")}</span>
               <button type="button" className="app-menu-item" onClick={() => openMenuSection('feed')}><Home size={18} /><span>{t("Fil d’actualité")}</span></button>
@@ -1117,14 +1153,14 @@ export default function App() {
 
         <section className="seller-banner" id="comment-ca-marche">
           <div className="seller-banner-shape shape-one" /><div className="seller-banner-shape shape-two" />
-          <div className="banner-mark"><img className="brand-mark brand-mark-light" src="/markethub.svg" alt="" /><span>{t("TA BOUTIQUE")}<br />{t("A SA PLACE")}</span></div>
+          <div className="banner-mark"><img className="brand-mark brand-mark-light" src="/rinivo.svg" alt="" /><span>{t("TA BOUTIQUE")}<br />{t("A SA PLACE")}</span></div>
           <div className="banner-copy"><div className="section-kicker">{t("TU CRÉES, TU VENDS")}</div><h2>{t("Ton prochain client")}<br />{t("est peut-être ")}<em>{t("ailleurs.")}</em></h2><p>{t("Présente tes produits à des acheteurs de plusieurs pays, depuis un seul endroit.")}</p></div>
           <button className="button button-light" onClick={openSell}>{t("Ouvrir ma boutique ")}<ArrowRight size={16} /></button>
           <div className="banner-foot"><span>{t("ANNONCES PUBLIÉES PAR LES VENDEURS")}</span><span>{t("UNE COMMUNAUTÉ, PLUSIEURS MARCHÉS")}</span></div>
         </section>
       </main>}
 
-      <footer className="site-footer"><a className="brand footer-brand" href="#top" onClick={() => { setActiveTab('feed'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><img className="brand-mark" src="/markethub.svg" alt="" /><span className="brand-name">{t("market")}<span>{t("hub")}</span></span></a><span>{t("Un marché ouvert aux bonnes idées.")}</span><span>{t("© 2026 Markethub")}</span></footer>
+      <footer className="site-footer"><a className="brand footer-brand" href="#top" onClick={() => { setActiveTab('feed'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><img className="brand-mark" src="/rinivo.svg" alt="" /><span className="brand-name">Rinivo</span></a><span>{t("Un marché ouvert aux bonnes idées.")}</span><span>© 2026 Rinivo</span></footer>
 
       <nav className="mobile-bottom-nav" aria-label={t("Navigation rapide")}>
         <button className={`mobile-tab ${activeTab === 'feed' ? 'active' : ''}`} onClick={() => { setActiveTab('feed'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><Sparkles size={19} /><span>{t("Fil")}</span></button>
@@ -1159,8 +1195,8 @@ export default function App() {
       {authOpen && (
         <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) { setAuthOpen(false); setPendingIntent(null); } }}>
           <section className="sell-modal auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title">
-            <div className="modal-heading"><div><div className="section-kicker">{t("TON ESPACE MARKET HUB")}</div><h2 id="auth-title">{authMode === 'register' ? t("Créer un compte") : authMode === 'forgot' ? t("Récupérer mon compte") : authMode === 'reset' ? t("Nouveau mot de passe") : t("Content de te revoir")}</h2></div><button className="icon-button" aria-label={t("Fermer")} onClick={() => { setAuthOpen(false); setPendingIntent(null); }}><X size={21} /></button></div>
-            <p className="modal-intro">{authMode === 'forgot' ? t("Entre l’adresse e-mail de ton compte. Si elle existe, nous enverrons un lien sécurisé.") : authMode === 'reset' ? t("Choisis un nouveau mot de passe pour retrouver ton compte Markethub.") : t("Un compte te permet de publier, suivre des boutiques et échanger avec les vendeurs.")}</p>
+            <div className="modal-heading"><div><div className="section-kicker">{t("TON ESPACE RINIVO")}</div><h2 id="auth-title">{authMode === 'register' ? t("Créer un compte") : authMode === 'forgot' ? t("Récupérer mon compte") : authMode === 'reset' ? t("Nouveau mot de passe") : t("Content de te revoir")}</h2></div><button className="icon-button" aria-label={t("Fermer")} onClick={() => { setAuthOpen(false); setPendingIntent(null); }}><X size={21} /></button></div>
+            <p className="modal-intro">{authMode === 'forgot' ? t("Entre l’adresse e-mail de ton compte. Si elle existe, nous enverrons un lien sécurisé.") : authMode === 'reset' ? t("Choisis un nouveau mot de passe pour retrouver ton compte Rinivo.") : t("Un compte te permet de publier, suivre des boutiques et échanger avec les vendeurs.")}</p>
             <form className="sell-form" onSubmit={submitAuth}>
               {authMode === 'register' && <label>{t("Nom affiché")}<input name="displayName" required maxLength="60" autoComplete="name" placeholder={t("Ex. Atelier Lakay")} /></label>}
               {authMode === 'register' && <label>{t("Type de compte")}<select name="accountType" defaultValue={pendingIntent?.type === 'sell' ? 'seller' : 'buyer'}><option value="buyer">{t("Utilisateur normal — acheter, suivre et participer au fil")}</option><option value="seller">{t("Vendeur — vendre et aussi acheter auprès d’autres boutiques")}</option></select></label>}
@@ -1177,7 +1213,7 @@ export default function App() {
             {authMode === 'forgot' && <p className="auth-switch">{t("Tu as retrouvé ton mot de passe ? ")}<button onClick={() => { setAuthMode('login'); setAuthError(''); setAuthSuccess(''); setRecoveryLink(''); }}>{t("Retour à la connexion")}</button></p>}
             {authMode === 'reset' && <p className="auth-switch">{t("Lien invalide ou expiré ? ")}<button onClick={() => { setRecoveryToken(''); setAuthMode('forgot'); setAuthError(''); setAuthSuccess(''); }}>{t("Demander un nouveau lien")}</button></p>}
             {authMode === 'register' && <p className="auth-switch">{t("Tu as déjà un compte ? ")}<button onClick={() => { setAuthMode('login'); setShowPassword(false); setAuthError(''); setAuthSuccess(''); }}>{t("Connexion")}</button></p>}
-            {authMode === 'login' && <p className="auth-switch">{t("Nouveau sur Markethub ? ")}<button onClick={() => { setAuthMode('register'); setShowPassword(false); setAuthError(''); setAuthSuccess(''); }}>{t("Créer un compte")}</button></p>}
+            {authMode === 'login' && <p className="auth-switch">{t("Nouveau sur Rinivo ? ")}<button onClick={() => { setAuthMode('register'); setShowPassword(false); setAuthError(''); setAuthSuccess(''); }}>{t("Créer un compte")}</button></p>}
           </section>
         </div>
       )}
@@ -1199,7 +1235,7 @@ export default function App() {
       {settingsOpen && user && (
         <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSettingsOpen(false); }}>
           <section className="sell-modal auth-modal settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
-            <div className="modal-heading"><div><div className="section-kicker">{t("TON COMPTE MARKET HUB")}</div><h2 id="settings-title">{t("Paramètres")}</h2></div><button className="icon-button" aria-label={t("Fermer les paramètres")} onClick={() => setSettingsOpen(false)}><X size={21} /></button></div>
+            <div className="modal-heading"><div><div className="section-kicker">{t("TON COMPTE RINIVO")}</div><h2 id="settings-title">{t("Paramètres")}</h2></div><button className="icon-button" aria-label={t("Fermer les paramètres")} onClick={() => setSettingsOpen(false)}><X size={21} /></button></div>
             <p className="modal-intro">{t("Gère les informations visibles et les personnes qui peuvent commencer une conversation avec toi.")}</p>
             <form className="settings-form" onSubmit={savePrivacySettings}>
               <label className="settings-select settings-language"><span><strong>{t('Langue de l’application')}</strong><small>Français · English · 中文</small></span><select aria-label={t('Langue de l’application')} value={language} onChange={(event) => setLanguage(event.target.value)}><option value="fr">{t("Français")}</option><option value="en">{t("English")}</option><option value="zh">{t("中文")}</option></select></label>
@@ -1245,7 +1281,7 @@ export default function App() {
               <div className="message-thread">
                 {activeConversation ? <>
                   <div className="thread-heading"><span className="seller-avatar">{activeConversation.otherUser.displayName.slice(0, 1)}</span><span className="thread-contact"><strong>{activeConversation.otherUser.displayName}</strong>{(() => { const presence = presenceLabel(activeConversation.otherUser.lastSeenAt, language, t); return <small className={`presence-line ${presence.online ? 'is-online' : ''}`} role="status"><i className="presence-dot" aria-hidden="true" />{presence.label}</small>; })()}</span></div>
-                  <div className="message-list" aria-live="polite">{safeMessages.map((message) => { const timestamp = new Date(message.createdAt); return <div key={message.id} className={`message-bubble ${message.senderId === user.id ? 'mine' : ''}`}><p>{message.text}</p>{!Number.isNaN(timestamp.getTime()) && <time>{timestamp.toLocaleTimeString(language === 'zh' ? 'zh-CN' : language, { hour: '2-digit', minute: '2-digit' })}</time>}</div>; })}</div>
+                  <div className="message-list" aria-live="polite">{safeMessages.map((message) => { const timestamp = new Date(message.createdAt); const isMine = message.senderId === user.id; return <div key={message.id} className={`message-bubble ${isMine ? 'mine' : ''}`}><p>{message.text}</p><div className="message-bubble-footer">{!Number.isNaN(timestamp.getTime()) && <time>{timestamp.toLocaleTimeString(language === 'zh' ? 'zh-CN' : language, { hour: '2-digit', minute: '2-digit' })}</time>}{isMine && <button className="message-delete" type="button" aria-label={t("Supprimer mon message")} title={t("Supprimer mon message")} disabled={deletingMessageId === message.id} onClick={() => void deleteMessage(message)}><Trash2 size={13} /></button>}</div></div>; })}</div>
                   <form className="message-compose" onSubmit={sendMessage}><input value={messageText} onChange={(event) => setMessageText(event.target.value)} maxLength="2000" placeholder={t("Écris ton message…")} aria-label={t("Écrire un message")} /><button className="button button-dark" type="submit" aria-label={t("Envoyer le message")} disabled={!messageText.trim()}><Send size={16} /></button></form>
                 </> : <div className="thread-empty"><MessageCircle size={27} /><h3>{t("Écris à un vendeur")}</h3><p>{t("Choisis une annonce, puis ouvre une conversation privée avec sa boutique.")}</p><button className="button button-outline" onClick={() => { setMessagesOpen(false); setActiveTab('market'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>{t("Explorer le marché")}</button></div>}
                 <div className="message-security-note"><ShieldCheck size={14} />{t(" Conversation privée, accès réservé aux participants.")}</div>

@@ -1,8 +1,8 @@
-# Markethub
+# Rinivo World Market
 
-Markethub réunit un fil social et une place de marché : les membres peuvent partager des publications, regarder des stories, suivre des boutiques, échanger en privé et découvrir des produits de plusieurs pays. L’interface web est responsive et les projets natifs Android/iOS sont préparés avec Capacitor.
+Rinivo World Market réunit un fil social et une place de marché : les membres peuvent partager des publications, regarder des stories, suivre des boutiques, échanger en privé et découvrir des produits de plusieurs pays. L’interface web est responsive et les projets natifs Android/iOS sont préparés avec Capacitor.
 
-## Lancer Markethub en local
+## Lancer Rinivo en local
 
 Installe Node.js 24 ou plus récent, puis depuis ce dossier :
 
@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-Le site s’ouvre sur `http://localhost:4175`. La commande démarre aussi l’API locale. Au premier lancement, Markethub crée un secret local pour chiffrer les messages et une base SQLite dans `data/`. Les exemples de produits apparaissent uniquement dans cette base locale de développement.
+Le site s’ouvre sur `http://localhost:4175`. La commande démarre aussi l’API locale. Au premier lancement, Rinivo crée un secret local pour chiffrer les messages et une base SQLite dans `data/`. Les exemples de produits apparaissent uniquement dans cette base locale de développement.
 
 ## Ce qui fonctionne dans cette version
 
@@ -26,7 +26,7 @@ Le site s’ouvre sur `http://localhost:4175`. La commande démarre aussi l’AP
 - Contenu des messages chiffré avec AES-256-GCM dans la base; le transport de production exige HTTPS. Il s’agit du chiffrement standard choisi, pas d’un chiffrement de bout en bout.
 - Protection des routes d’écriture par limiteur d’actions, et des inscriptions/connexions par un limiteur plus strict; les en-têtes de sécurité, le contrôle d’origine et l’exigence HTTPS en production sont activés.
 - Les photos téléversées sont limitées en taille et contrôlées par leur signature binaire. Android refuse le trafic HTTP non chiffré et désactive la sauvegarde système de ses données.
-- Identité Markethub originale avec chariot, utilisée sur le site, son favicon et les icônes Android/iOS.
+- Identité Rinivo avec chariot, utilisée sur le site et les icônes Android/iOS.
 
 Les comptes ne sont pas encore vérifiés par e-mail. La réinitialisation de mot de passe, les paiements, la livraison, la modération et les notifications ne sont pas intégrés. Les publications, stories, annonces et messages sont partagés uniquement à travers une instance du serveur; aucune instance publique n’a été déployée.
 
@@ -61,24 +61,24 @@ npm run build
 npm start
 ```
 
-En production, les données structurées vont dans Supabase via `MARKETHUB_RUNTIME_DATABASE_URL`, qui doit être une connexion dédiée sans privilèges admin; l’API refuse maintenant les rôles PostgreSQL superutilisateurs, `BYPASSRLS` ou `CREATEROLE`. SQLite et `DATABASE_URL` restent disponibles pour le développement local. Les photos et vidéos sont conservées sur le disque de l’hôte API; il faut un disque persistant et une seule instance jusqu’à la migration des médias vers Supabase Storage. Les sauvegardes, la clé de chiffrement et le domaine doivent être administrés avant une ouverture publique.
+En production, les données structurées vont dans Supabase via `RINIVO_RUNTIME_DATABASE_URL`, qui doit être une connexion dédiée sans privilèges admin; l’API refuse maintenant les rôles PostgreSQL superutilisateurs, `BYPASSRLS` ou `CREATEROLE`. SQLite et `DATABASE_URL` restent disponibles pour le développement local. Les photos et vidéos sont conservées sur le disque de l’hôte API; il faut un disque persistant et une seule instance jusqu’à la migration des médias vers Supabase Storage. Les sauvegardes, la clé de chiffrement et le domaine doivent être administrés avant une ouverture publique.
 
-## Raccorder Markethub à Supabase
+## Raccorder Rinivo à Supabase
 
 Guide pratique détaillé : [SUPABASE_SETUP.md](SUPABASE_SETUP.md).
 
-Le projet Supabase Markethub possède le schéma PostgreSQL et les données initiales de l’application (utilisateurs, produits, publications, abonnements, conversations, messages, etc.). Le code local utilise `DATABASE_URL` dans `.env`; vérifie `http://127.0.0.1:4174/api/health` pour confirmer que l’instance active répond avec `"database":"postgres"`.
+Le projet Supabase **Rinivo** possède le schéma PostgreSQL et les données initiales de Rinivo (utilisateurs, produits, publications, abonnements, conversations, messages, etc.). Le code local utilise `DATABASE_URL` dans `.env`; vérifie `http://127.0.0.1:4174/api/health` pour confirmer que l’instance active répond avec `"database":"postgres"`.
 
-Supabase héberge ici la base de données, pas l’ensemble des fichiers React/Node de Markethub. Le site et l’API Express doivent aussi être déployés sur un hébergeur d’applications Node. L’APK mobile se compile à partir du code du projet et se connecte à l’URL HTTPS de cette API.
+Supabase héberge ici la base de données, pas l’ensemble des fichiers React/Node de Rinivo. Le site et l’API Express doivent aussi être déployés sur un hébergeur d’applications Node. L’APK mobile se compile à partir du code du projet et se connecte à l’URL HTTPS de cette API.
 
 Pour connecter l’instance locale sans exposer les identifiants :
 
-1. Dans le tableau de bord Supabase du projet Markethub, ouvre **Connect** et choisis **Session pooler** pour le serveur Node persistant. Copie l’URI PostgreSQL et remplace son mot de passe indicatif par le mot de passe de la base.
-2. Ouvre le fichier local `.env` de Markethub et renseigne `DATABASE_URL` avec cette URI. Ne la colle pas dans le code, dans une variable `VITE_...`, dans un ticket ou dans un chat. Le fichier `.env` est ignoré par Git.
+1. Dans le tableau de bord du projet Supabase **Rinivo**, ouvre **Connect** et choisis **Session pooler** pour le serveur Node persistant. Copie l’URI PostgreSQL et remplace son mot de passe indicatif par le mot de passe de la base.
+2. Ouvre le fichier local `.env` de Rinivo et renseigne `DATABASE_URL` avec cette URI. Ne la colle pas dans le code, dans une variable `VITE_...`, dans un ticket ou dans un chat. Le fichier `.env` est ignoré par Git.
 3. Démarre l’application avec `npm run dev`, puis ouvre `http://localhost:4174/api/health`. La réponse doit indiquer `"database":"postgres"`. Si elle indique `sqlite`, l’URI n’a pas été chargée; si le serveur refuse le démarrage, vérifie l’URI et le mot de passe sans les partager.
 4. Garde `MESSAGE_ENCRYPTION_KEY` identique dans chaque déploiement qui doit lire les mêmes messages chiffrés; conserve-la séparément et de façon sécurisée.
 
-Les changements de schéma doivent être conservés dans des migrations versionnées avant leur déploiement. Les migrations enregistrées sur Supabase créent le schéma Markethub, les index de clés étrangères et la table des jetons de récupération. Les photos et vidéos sont encore enregistrées dans `data/uploads` sur le serveur : elles ne vont pas automatiquement dans Supabase et devront être transférées vers Supabase Storage avant un déploiement multi-serveurs. Ne migre pas de comptes ou de contenus sans décider séparément quelles données locales doivent être conservées.
+Les changements de schéma doivent être conservés dans des migrations versionnées avant leur déploiement. Les migrations enregistrées sur Supabase créent le schéma Rinivo, les index de clés étrangères et la table des jetons de récupération. Les photos et vidéos sont encore enregistrées dans `data/uploads` sur le serveur : elles ne vont pas automatiquement dans Supabase et devront être transférées vers Supabase Storage avant un déploiement multi-serveurs. Ne migre pas de comptes ou de contenus sans décider séparément quelles données locales doivent être conservées.
 
 ### Récupération de mot de passe
 

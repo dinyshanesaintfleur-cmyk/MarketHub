@@ -1,0 +1,75 @@
+services:
+  rinivo:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    init: true
+    env_file:
+      - .env.production
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "8080"
+      TRUST_PROXY: "1"
+      RINIVO_RUNTIME_DATABASE_URL_FILE: /run/secrets/RINIVO_RUNTIME_DATABASE_URL
+      MESSAGE_ENCRYPTION_KEY_FILE: /run/secrets/MESSAGE_ENCRYPTION_KEY
+      RESEND_API_KEY_FILE: /run/secrets/RESEND_API_KEY
+    expose:
+      - "8080"
+    secrets:
+      - source: runtime_database_url
+        target: RINIVO_RUNTIME_DATABASE_URL
+      - source: message_encryption_key
+        target: MESSAGE_ENCRYPTION_KEY
+      - source: resend_api_key
+        target: RESEND_API_KEY
+    volumes:
+      - markethub_uploads:/app/data/uploads
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    depends_on:
+      rinivo:
+        condition: service_healthy
+    env_file:
+      - .caddy.env
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+
+secrets:
+  runtime_database_url:
+    file: ./secrets/RINIVO_RUNTIME_DATABASE_URL
+  message_encryption_key:
+    file: ./secrets/MESSAGE_ENCRYPTION_KEY
+  resend_api_key:
+    file: ./secrets/RESEND_API_KEY
+
+volumes:
+  markethub_uploads:
+  caddy_data:
+  caddy_config:

@@ -1,36 +1,59 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { assertProductionConfig, MARKETHUB_SUPABASE_PROJECT_REF } from '../server/production-config.js';
+import { assertProductionConfig } from '../server/production-config.js';
 import { assertPostgresRuntimeRole, assertPostgresSchema, REQUIRED_POSTGRES_TABLES } from '../server/postgres-schema.js';
+import { loadSecretFiles } from '../server/secrets.js';
 
-const databaseUrl = `postgresql://postgres.${MARKETHUB_SUPABASE_PROJECT_REF}:fake@aws-1-us-west-2.pooler.supabase.com:5432/postgres`;
+const projectRef = 'abcdefghijklmnopqrst';
+const otherProjectRef = 'zzzzzzzzzzzzzzzzzzzz';
+const databaseUrl = `postgresql://postgres.${projectRef}:fake@aws-1-us-west-2.pooler.supabase.com:5432/postgres`;
 const validEnv = {
-  MARKETHUB_RUNTIME_DATABASE_URL: databaseUrl,
-  MARKETHUB_SUPABASE_PROJECT_REF,
-  APP_ORIGINS: 'https://markethub.example,capacitor://localhost',
-  PUBLIC_APP_URL: 'https://markethub.example',
+  RINIVO_RUNTIME_DATABASE_URL: databaseUrl,
+  RINIVO_SUPABASE_PROJECT_REF: projectRef,
+  APP_ORIGINS: 'https://rinivo.example,capacitor://localhost,https://localhost',
+  PUBLIC_APP_URL: 'https://rinivo.example',
   TRUST_PROXY: '1',
   HOST: '0.0.0.0',
   RESEND_API_KEY: 'test-only',
-  RESEND_FROM_EMAIL: 'Markethub <no-reply@example.com>',
+  RESEND_FROM_EMAIL: 'Rinivo <no-reply@example.com>',
 };
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const secretTestDir = mkdtempSync(path.join(os.tmpdir(), 'rinivo-secrets-'));
+const runtimeSecretFile = path.join(secretTestDir, 'runtime-db-url');
+const emptySecretFile = path.join(secretTestDir, 'empty');
+writeFileSync(runtimeSecretFile, `${databaseUrl}\n`, { mode: 0o600 });
+writeFileSync(emptySecretFile, '', { mode: 0o600 });
 
 const cases = [
-  ['accepts complete production configuration', () => assert.equal(assertProductionConfig(validEnv, databaseUrl).projectRef, MARKETHUB_SUPABASE_PROJECT_REF)],
+  ['loads runtime database credential from a protected file', () => {
+    const env = { RINIVO_RUNTIME_DATABASE_URL_FILE: runtimeSecretFile };
+    loadSecretFiles(env);
+    assert.equal(env.RINIVO_RUNTIME_DATABASE_URL, databaseUrl);
+  }],
+  ['rejects an empty secret file without displaying its contents', () => {
+    assert.throws(() => loadSecretFiles({ MESSAGE_ENCRYPTION_KEY_FILE: emptySecretFile }), /MESSAGE_ENCRYPTION_KEY_FILE is empty/);
+  }],
+  ['rejects conflicting inline and file credentials', () => {
+    assert.throws(() => loadSecretFiles({ RINIVO_RUNTIME_DATABASE_URL: 'inline-secret', RINIVO_RUNTIME_DATABASE_URL_FILE: runtimeSecretFile }), /Conflicting values/);
+  }],
+  ['accepts complete production configuration', () => assert.equal(assertProductionConfig(validEnv, databaseUrl).projectRef, projectRef)],
+  ['requires a valid explicit 20-character Supabase project reference', () => assert.throws(() => assertProductionConfig({ ...validEnv, RINIVO_SUPABASE_PROJECT_REF: '' }, databaseUrl), /20-character/)],
   ['rejects missing database connection', () => assert.throws(() => assertProductionConfig(validEnv, ''), /DATABASE_URL/)],
-  ['requires a dedicated runtime database credential', () => assert.throws(() => assertProductionConfig({ ...validEnv, MARKETHUB_RUNTIME_DATABASE_URL: '' }, databaseUrl), /MARKETHUB_RUNTIME_DATABASE_URL/)],
-  ['rejects a different Supabase project', () => assert.throws(() => assertProductionConfig({ ...validEnv, MARKETHUB_RUNTIME_DATABASE_URL: databaseUrl.replace(MARKETHUB_SUPABASE_PROJECT_REF, 'oxjahmswflurmkzfqyfl') }, databaseUrl.replace(MARKETHUB_SUPABASE_PROJECT_REF, 'oxjahmswflurmkzfqyfl')), /expected|must equal/)],
-  ['rejects non-HTTPS web origins', () => assert.throws(() => assertProductionConfig({ ...validEnv, APP_ORIGINS: 'http://markethub.example,capacitor://localhost' }, databaseUrl), /HTTPS/)],
-  ['requires the native app origin', () => assert.throws(() => assertProductionConfig({ ...validEnv, APP_ORIGINS: 'https://markethub.example' }, databaseUrl), /capacitor/)],
+  ['requires a dedicated runtime database credential', () => assert.throws(() => assertProductionConfig({ ...validEnv, RINIVO_RUNTIME_DATABASE_URL: '' }, databaseUrl), /RINIVO_RUNTIME_DATABASE_URL/)],
+  ['rejects a different Supabase project', () => assert.throws(() => assertProductionConfig({ ...validEnv, RINIVO_RUNTIME_DATABASE_URL: databaseUrl.replace(projectRef, otherProjectRef) }, databaseUrl.replace(projectRef, otherProjectRef)), /expected/)],
+  ['rejects non-HTTPS web origins', () => assert.throws(() => assertProductionConfig({ ...validEnv, APP_ORIGINS: 'http://rinivo.example,capacitor://localhost' }, databaseUrl), /HTTPS/)],
+  ['requires the native app origin', () => assert.throws(() => assertProductionConfig({ ...validEnv, APP_ORIGINS: 'https://rinivo.example' }, databaseUrl), /capacitor/)],
+  ['requires the Android WebView HTTPS origin', () => assert.throws(() => assertProductionConfig({ ...validEnv, APP_ORIGINS: 'https://rinivo.example,capacitor://localhost' }, databaseUrl), /https:\/\/localhost/)],
   ['requires the HTTPS proxy trust setting', () => assert.throws(() => assertProductionConfig({ ...validEnv, TRUST_PROXY: '' }, databaseUrl), /TRUST_PROXY=1/)],
   ['rejects invalid public service ports', () => assert.throws(() => assertProductionConfig(validEnv, databaseUrl, 70000), /PORT/)],
-  ['rejects an invalid non-HTTPS public app URL', () => assert.throws(() => assertProductionConfig({ ...validEnv, PUBLIC_APP_URL: 'http://markethub.example' }, databaseUrl), /HTTPS/)],
-  ['accepts the HTTPS public URL as its own exact trusted origin', () => assert.equal(assertProductionConfig({ ...validEnv, APP_ORIGINS: 'capacitor://localhost' }, databaseUrl).publicOrigin, 'https://markethub.example')],
+  ['rejects an invalid non-HTTPS public app URL', () => assert.throws(() => assertProductionConfig({ ...validEnv, PUBLIC_APP_URL: 'http://rinivo.example' }, databaseUrl), /HTTPS/)],
+  ['accepts the HTTPS public URL as its own exact trusted origin', () => assert.equal(assertProductionConfig({ ...validEnv, APP_ORIGINS: 'capacitor://localhost,https://localhost' }, databaseUrl).publicOrigin, 'https://rinivo.example')],
   ['requires production password-recovery email settings', () => assert.throws(() => assertProductionConfig({ ...validEnv, RESEND_API_KEY: '' }, databaseUrl), /RESEND_API_KEY/)],
-  ['accepts the full MarketHub database schema before startup', async () => {
+  ['accepts the full Rinivo database schema before startup', async () => {
     const db = { prepare: (sql) => sql.includes('information_schema.columns')
       ? { get: async () => ({ present: 1 }) }
       : { all: async () => REQUIRED_POSTGRES_TABLES.map((table_name) => ({ table_name })) } };
@@ -63,8 +86,8 @@ const cases = [
         ...process.env,
         NODE_ENV: 'production',
         DATABASE_URL: databaseUrl,
-        MARKETHUB_RUNTIME_DATABASE_URL: databaseUrl,
-        MARKETHUB_SUPABASE_PROJECT_REF,
+        RINIVO_RUNTIME_DATABASE_URL: databaseUrl,
+        RINIVO_SUPABASE_PROJECT_REF: projectRef,
         MESSAGE_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
         APP_ORIGINS: validEnv.APP_ORIGINS,
         PUBLIC_APP_URL: validEnv.PUBLIC_APP_URL,
@@ -87,8 +110,8 @@ const cases = [
         ...process.env,
         NODE_ENV: 'production',
         DATABASE_URL: databaseUrl,
-        MARKETHUB_RUNTIME_DATABASE_URL: databaseUrl.replace(MARKETHUB_SUPABASE_PROJECT_REF, 'oxjahmswflurmkzfqyfl'),
-        MARKETHUB_SUPABASE_PROJECT_REF,
+        RINIVO_RUNTIME_DATABASE_URL: databaseUrl.replace(projectRef, otherProjectRef),
+        RINIVO_SUPABASE_PROJECT_REF: projectRef,
         MESSAGE_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
         APP_ORIGINS: validEnv.APP_ORIGINS,
         PUBLIC_APP_URL: validEnv.PUBLIC_APP_URL,
@@ -99,13 +122,17 @@ const cases = [
       },
     });
     assert.equal(child.status, 1);
-    assert.match(child.stderr, /points to Supabase project oxjahmswflurmkzfqyfl/);
+    assert.match(child.stderr, new RegExp(`points to Supabase project ${otherProjectRef}`));
     assert.doesNotMatch(child.stderr, /ECONNREFUSED|ENOTFOUND|password authentication failed/i);
   }],
 ];
 
-for (const [name, run] of cases) {
-  await run();
-  process.stdout.write(`PASS ${name}\n`);
+try {
+  for (const [name, run] of cases) {
+    await run();
+    process.stdout.write(`PASS ${name}\n`);
+  }
+} finally {
+  rmSync(secretTestDir, { recursive: true, force: true });
 }
 process.stdout.write(`${cases.length}/${cases.length} production configuration checks passed.\n`);

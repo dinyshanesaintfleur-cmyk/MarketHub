@@ -2,12 +2,12 @@ import 'dotenv/config';
 import { spawn } from 'node:child_process';
 import { assertSupabaseProjectRef } from './supabase-project-ref.mjs';
 
-const databaseUrl = process.env.MARKETHUB_RUNTIME_DATABASE_URL || process.env.DATABASE_URL || '';
-if (databaseUrl && process.env.MARKETHUB_SUPABASE_PROJECT_REF) {
+const databaseUrl = process.env.RINIVO_RUNTIME_DATABASE_URL || process.env.DATABASE_URL || '';
+if (databaseUrl && process.env.RINIVO_SUPABASE_PROJECT_REF) {
   try {
-    assertSupabaseProjectRef(databaseUrl, process.env.MARKETHUB_SUPABASE_PROJECT_REF);
+    assertSupabaseProjectRef(databaseUrl, process.env.RINIVO_SUPABASE_PROJECT_REF);
   } catch (error) {
-    process.stderr.write(`${error.message}\nMarkethub development was not started.\n`);
+    process.stderr.write(`${error.message}\nRinivo development was not started.\n`);
     process.exit(1);
   }
 }
@@ -30,7 +30,7 @@ function start(args) {
   const child = spawn(node, args, { env, stdio: 'inherit' });
   children.push(child);
   child.on('error', (error) => {
-    process.stderr.write(`Markethub development process failed: ${error.message}\n`);
+    process.stderr.write(`Rinivo development process failed: ${error.message}\n`);
     stop(1);
   });
   child.on('exit', (code) => {
@@ -62,9 +62,9 @@ for (let attempt = 0; attempt < 50 && !ready && !shuttingDown; attempt += 1) {
 
 if (!ready || api.exitCode !== null) {
   if (wrongDatabase) {
-    process.stderr.write(`Port 4174 is already serving database=${wrongDatabase}; this project expects database=${expectedDatabase}. Stop the other Markethub server and retry.\n`);
+    process.stderr.write(`Port 4174 is already serving database=${wrongDatabase}; this project expects database=${expectedDatabase}. Stop the other Rinivo server and retry.\n`);
   }
-  process.stderr.write('Markethub API did not become ready; the web server was not started.\n');
+  process.stderr.write('Rinivo API did not become ready; the web server was not started.\n');
   stop(1);
 } else if (!shuttingDown) {
   start(['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', '4175', '--strictPort']);

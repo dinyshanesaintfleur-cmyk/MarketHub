@@ -5,7 +5,7 @@ import path from 'node:path';
 import { Pool } from 'pg';
 import { assertSupabaseProjectRef } from './supabase-project-ref.mjs';
 
-const projectRef = 'rmmpadzgkuizshobvshl';
+const projectRef = process.env.RINIVO_SUPABASE_PROJECT_REF;
 const roleName = 'markethub_runtime';
 const requiredTables = [
   'users', 'sessions', 'password_reset_tokens', 'products', 'follows',
@@ -13,8 +13,8 @@ const requiredTables = [
 ];
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL is required for the privileged setup connection.');
-if (process.env.MARKETHUB_SUPABASE_PROJECT_REF !== projectRef) {
-  throw new Error(`MARKETHUB_SUPABASE_PROJECT_REF must equal ${projectRef}.`);
+if (!/^[a-z0-9]{20}$/.test(projectRef || '')) {
+  throw new Error('RINIVO_SUPABASE_PROJECT_REF must be a 20-character project reference.');
 }
 assertSupabaseProjectRef(databaseUrl, projectRef);
 
@@ -29,9 +29,9 @@ let runtimeUrl;
 let provisioned = false;
 
 function updateEnv(contents, value) {
-  const line = `MARKETHUB_RUNTIME_DATABASE_URL=${value}`;
-  return /^MARKETHUB_RUNTIME_DATABASE_URL=.*$/m.test(contents)
-    ? contents.replace(/^MARKETHUB_RUNTIME_DATABASE_URL=.*$/m, line)
+  const line = `RINIVO_RUNTIME_DATABASE_URL=${value}`;
+  return /^RINIVO_RUNTIME_DATABASE_URL=.*$/m.test(contents)
+    ? contents.replace(/^RINIVO_RUNTIME_DATABASE_URL=.*$/m, line)
     : `${contents.trimEnd()}\n${line}\n`;
 }
 
@@ -100,7 +100,7 @@ try {
   }
 
   writeFileSync(envPath, updateEnv(envBefore, runtimeUrl), { mode: 0o600 });
-  console.log('Rôle runtime MarketHub créé, limité aux 11 tables, accès RLS vérifié, connexion TLS testée. Secret enregistré uniquement dans le fichier local .env.');
+  console.log('Rôle runtime Rinivo créé, limité aux 11 tables, accès RLS vérifié, connexion TLS testée. Secret enregistré uniquement dans le fichier local .env.');
 } catch (error) {
   await admin.end().catch(() => {});
   if (provisioned) {

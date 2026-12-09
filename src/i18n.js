@@ -21,9 +21,10 @@ const entries = [
   ['Ouvrir les messages', 'Open messages', '打开消息'], ['Messages', 'Messages', '消息'],
   ['Se déconnecter', 'Log out', '退出登录'], ['Connexion', 'Log in', '登录'],
   ['Menu', 'Menu', '菜单'], ['Fermer le menu', 'Close menu', '关闭菜单'],
-  ['Mon profil', 'My profile', '我的个人资料'], ['Bienvenue sur Markethub', 'Welcome to Markethub', '欢迎来到 Markethub'],
+  ['Fermer le menu Rinivo', 'Close the Rinivo menu', '关闭 Rinivo 菜单'],
+  ['Mon profil', 'My profile', '我的个人资料'], ['Bienvenue sur Rinivo', 'Welcome to Rinivo', '欢迎来到 Rinivo'],
   ['Connecte-toi pour retrouver ton espace.', 'Log in to access your space.', '登录以访问你的个人空间。'],
-  ['Menu Markethub', 'Markethub menu', 'Markethub 菜单'], ['Découvrir', 'Discover', '发现'],
+  ['Menu Rinivo', 'Rinivo menu', 'Rinivo 菜单'], ['Découvrir', 'Discover', '发现'],
   ['Mon espace', 'My space', '我的空间'], ['Profil', 'Profile', '个人资料'],
   ['Mes boutiques suivies', 'Shops I follow', '我关注的店铺'], ['Mes favoris', 'My favorites', '我的收藏'],
   ['Compte et préférences', 'Account and preferences', '账户与偏好设置'],
@@ -73,7 +74,7 @@ const entries = [
   ['Ex. Haïti, Canada…', 'E.g. Haiti, Canada…', '例如：海地、加拿大…'], ['Description', 'Description', '商品描述'],
   ['Parle des matériaux, de la taille ou de l’état du produit.', 'Describe the materials, size, or condition of the product.', '介绍商品的材质、尺寸或状况。'],
   ['Publié sous le nom de ton compte :', 'Published under your account name:', '将以你的账户名称发布：'],
-  ['Publier l’annonce', 'Publish listing', '发布商品'], ['TON ESPACE MARKET HUB', 'YOUR MARKETHUB SPACE', '你的 Markethub 空间'],
+  ['Publier l’annonce', 'Publish listing', '发布商品'], ['TON ESPACE RINIVO', 'YOUR RINIVO SPACE', '你的 Rinivo 空间'],
   ['Nom affiché', 'Display name', '显示名称'], ['Ex. Atelier Lakay', 'E.g. Lakay Studio', '例如：Lakay 工作室'],
   ['Type de compte', 'Account type', '账户类型'],
   ['Utilisateur normal — acheter, suivre et participer au fil', 'Personal account — shop, follow, and join the feed', '个人账户 — 购物、关注并参与动态'],
@@ -86,13 +87,13 @@ const entries = [
   ['Mot de passe oublié ?', 'Forgot password?', '忘记密码？'], ['Tu as retrouvé ton mot de passe ?', 'Remembered your password?', '想起密码了？'],
   ['Retour à la connexion', 'Back to login', '返回登录'], ['Lien invalide ou expiré ?', 'Invalid or expired link?', '链接无效或已过期？'],
   ['Demander un nouveau lien', 'Request a new link', '申请新链接'], ['Tu as déjà un compte ?', 'Already have an account?', '已有账户？'],
-  ['Nouveau sur Markethub ?', 'New to Markethub?', '刚加入 Markethub？'],
+  ['Nouveau sur Rinivo ?', 'New to Rinivo?', '刚加入 Rinivo？'],
   ['PARAMÈTRES DU COMPTE', 'ACCOUNT SETTINGS', '账户设置'],
   ['Dans les deux types de compte, tu peux acheter auprès d’autres vendeurs et participer au fil. Le compte vendeur ajoute la possibilité de publier des annonces. Tu peux changer à tout moment; tes contenus restent conservés, mais un compte utilisateur normal ne peut pas publier de nouvelles annonces.', 'Both account types can shop from other sellers and join the feed. A seller account can also publish listings. You can switch at any time; your content stays saved, but personal accounts cannot publish new listings.', '两种账户都可以购买其他卖家的商品并参与动态。卖家账户还可以发布商品。你随时可以切换，内容会保留；个人账户无法发布新商品。'],
   ['Choisis ton type de compte', 'Choose your account type', '选择账户类型'],
   ['Utilisateur normal', 'Personal account', '个人账户'], ['Acheter, suivre des boutiques et participer au fil.', 'Shop, follow stores, and join the feed.', '购物、关注店铺并参与动态。'],
   ['Vendeur', 'Seller', '卖家'], ['Vendre ses produits et acheter auprès d’autres vendeurs.', 'Sell your products and shop from other sellers.', '销售商品并购买其他卖家的商品。'],
-  ['TON COMPTE MARKET HUB', 'YOUR MARKETHUB ACCOUNT', '你的 Markethub 账户'], ['Paramètres', 'Settings', '设置'],
+  ['TON COMPTE RINIVO', 'YOUR RINIVO ACCOUNT', '你的 Rinivo 账户'], ['Paramètres', 'Settings', '设置'],
   ['Fermer les paramètres', 'Close settings', '关闭设置'],
   ['Gère les informations visibles et les personnes qui peuvent commencer une conversation avec toi.', 'Manage the information people can see and who can start a conversation with you.', '管理他人可见的信息，以及可以向你发起对话的人。'],
   ['Confidentialité', 'Privacy', '隐私'], ['Apparaître dans les recherches de personnes', 'Appear in people searches', '允许他人搜索到我'],
@@ -127,25 +128,47 @@ const entries = [
   ['24 h', '24 hr', '24 小时'], ['Votre story', 'Your story', '你的快拍'],
   ['Les stories des boutiques apparaîtront ici.', 'Shop stories will appear here.', '店铺快拍会显示在这里。'],
   ['Créer une publication', 'Create a post', '创建帖子'], ['Créer une publication photo', 'Create a photo post', '创建图片帖子'],
-  ['Publier une vidéo', 'Post a video', '发布视频'], ['LE FIL MARKET HUB', 'THE MARKETHUB FEED', 'MARKETHUB 动态'],
+  ['Publier une vidéo', 'Post a video', '发布视频'], ['LE FIL RINIVO', 'THE RINIVO FEED', 'RINIVO 动态'],
   ['À découvrir', 'Discover', '发现更多'], ['ensemble.', 'together.', '一起。'], ['Réessayer', 'Try again', '重试'],
   ['Chargement du fil', 'Loading feed', '正在加载动态'], ['réactions', 'reactions', '个回应'], ['commentaires', 'comments', '条评论'],
   ['J’aime', 'Like', '赞'], ['Commenter', 'Comment', '评论'], ['Partager', 'Share', '分享'],
   ['Chargement des commentaires…', 'Loading comments…', '正在加载评论…'],
   ['Pas encore de commentaire. Lance la conversation.', 'No comments yet. Start the conversation.', '还没有评论，来开启对话吧。'],
+  ['Moments partagés', 'Shared moments', '分享瞬间'],
+  ['Les stories des membres apparaîtront ici.', 'Stories from members will appear here.', '成员的快拍会显示在这里。'],
+  ['Quoi de neuf ?', 'What’s new?', '有什么新鲜事？'],
+  ['Membres à découvrir', 'People to discover', '发现更多成员'],
+  ['TA COMMUNAUTÉ', 'YOUR COMMUNITY', '你的社区'],
+  ['Membre Rinivo', 'Rinivo member', 'Rinivo 成员'],
+  ['Les nouveaux membres apparaîtront ici.', 'New members will appear here.', '新成员会显示在这里。'],
+  ['LE MARCHÉ', 'THE MARKETPLACE', '市集'],
+  ['Découvre les produits partagés par la communauté.', 'Discover products shared by the community.', '发现社区分享的商品。'],
+  ['Partage ce que tu veux raconter…', 'Share what’s on your mind…', '分享你想说的内容…'],
+  ['Supprimer cette publication ?', 'Delete this post?', '删除这条帖子吗？'],
+  ['Supprimer ce message ?', 'Delete this message?', '删除这条消息吗？'],
+  ['Supprimer ma publication', 'Delete my post', '删除我的帖子'],
+  ['Supprimer mon message', 'Delete my message', '删除我的消息'],
+  ['Supprimer', 'Delete', '删除'], ['Suppression…', 'Deleting…', '正在删除…'],
+  ['Publication supprimée.', 'Post deleted.', '帖子已删除。'],
+  ['Message supprimé.', 'Message deleted.', '消息已删除。'],
+  ['Publication introuvable.', 'Post not found.', '未找到帖子。'],
+  ['Message introuvable.', 'Message not found.', '未找到消息。'],
+  ['La publication n’a pas pu être supprimée.', 'The post could not be deleted.', '无法删除帖子。'],
+  ['Le message n’a pas pu être supprimé.', 'The message could not be deleted.', '无法删除消息。'],
   ['Écrire un commentaire…', 'Write a comment…', '写评论…'], ['Écrire un commentaire', 'Write a comment', '写评论'],
-  ['Publier le commentaire', 'Post comment', '发布评论'], ['Découvertes Markethub', 'Markethub discoveries', 'Markethub 发现'],
+  ['Publier le commentaire', 'Post comment', '发布评论'], ['Découvertes Rinivo', 'Rinivo discoveries', 'Rinivo 发现'],
   ['LA PLACE DE MARCHÉ', 'THE MARKETPLACE', '线上市集'], ['Découvre les trouvailles du moment.', 'Discover what’s new right now.', '发现最新好物。'],
   ['Parcours les produits de créateurs et vendeurs indépendants dans plusieurs pays.', 'Browse products from independent makers and sellers in multiple countries.', '浏览多个国家独立创作者和卖家的商品。'],
   ['Une communauté ouverte', 'An open community', '开放的社区'], ['Des vendeurs, des idées et des histoires de partout.', 'Sellers, ideas, and stories from everywhere.', '来自各地的卖家、创意和故事。'],
   ['PLUSIEURS MARCHÉS', 'MANY MARKETS', '多个市场'], ['Haïti · France · Canada · États-Unis', 'Haiti · France · Canada · United States', '海地 · 法国 · 加拿大 · 美国'],
-  ['et d’autres destinations', 'and more destinations', '以及更多地区'], ['Markethub · Les idées voyagent.', 'Markethub · Ideas travel.', 'Markethub · 创意无界。'],
+  ['et d’autres destinations', 'and more destinations', '以及更多地区'], ['Rinivo · Les idées voyagent.', 'Rinivo · Ideas travel.', 'Rinivo · 创意无界。'],
   ['Les stories disparaissent après 24 heures.', 'Stories disappear after 24 hours.', '快拍会在 24 小时后消失。'],
   ['Fermer la story', 'Close story', '关闭快拍'], ['Aperçu de la photo', 'Photo preview', '照片预览'],
   ['Aperçu de la vidéo choisie', 'Preview of selected video', '所选视频预览'], ['MP4 · 2 minutes maximum · 25 Mo maximum', 'MP4 · up to 2 minutes · 25 MB maximum', 'MP4 · 最长 2 分钟 · 最大 25 MB'],
   ['Masquer le mot de passe', 'Hide password', '隐藏密码'], ['Afficher le mot de passe', 'Show password', '显示密码'],
-  ['Ouvrir le menu Markethub', 'Open the Markethub menu', '打开 Markethub 菜单'], ['Markethub, accueil', 'Markethub home', 'Markethub 首页'],
-  ['Connexion au serveur impossible. Vérifie ta connexion Internet et réessaie.', 'Could not connect to the server. Check your internet connection and try again.', '无法连接服务器。请检查网络连接后重试。'],
+  ['Ouvrir le menu Rinivo', 'Open the Rinivo menu', '打开 Rinivo 菜单'], ['Rinivo, accueil', 'Rinivo home', 'Rinivo 首页'],
+  ['Impossible de joindre le serveur Rinivo. Vérifie que son API est en ligne et que son adresse est configurée.', 'Could not reach the Rinivo server. Check that its API is online and its address is configured.', '无法连接 Rinivo 服务器。请检查 API 是否在线以及服务器地址是否已配置。'],
+  ['L’adresse du serveur Rinivo n’est pas configurée dans cette version.', 'The Rinivo server address is not configured in this app version.', '此版本尚未配置 Rinivo 服务器地址。'],
   ['La demande n’a pas abouti.', 'The request could not be completed.', '请求未能完成。'],
   ['Mon profil', 'My profile', '我的个人资料'], ['Vendre un article', 'Sell an item', '出售商品'],
   ['Compte vendeur', 'Seller account', '卖家账户'], ['Ta boutique', 'Your shop', '你的店铺'],
@@ -162,7 +185,7 @@ const entries = [
   ['Partage une idée avec la communauté…', 'Share an idea with the community…', '与社区分享一个想法…'],
   ['Pas encore de publication', 'No posts yet', '还没有帖子'],
   ['Cette boutique partagera bientôt ses nouveautés.', 'This shop will share updates soon.', '这家店铺很快会分享新动态。'],
-  ['Suis des boutiques pour voir leurs nouveautés et leurs idées.', 'Follow shops to see their updates and ideas.', '关注店铺即可查看新动态和创意。'],
+  ['Suis des personnes pour voir leurs publications et leurs idées.', 'Follow people to see their posts and ideas.', '关注成员，查看他们的帖子和创意。'],
   ['Découvrir le marché', 'Discover the marketplace', '探索市集'], ['À la une', 'Featured', '精选'],
   ['VISIBLE PENDANT 24 HEURES', 'VISIBLE FOR 24 HOURS', '展示 24 小时'],
   ['PARTAGER AVEC LA COMMUNAUTÉ', 'SHARE WITH THE COMMUNITY', '与社区分享'],
@@ -180,15 +203,15 @@ const entries = [
   ['commentaire', 'comment', '条评论'], ['commentaires', 'comments', '条评论'],
   ['abonné ·', 'follower ·', '位关注者 ·'], ['abonnés ·', 'followers ·', '位关注者 ·'], ['annonce', 'listing', '件商品'],
   ['Haïti', 'Haiti', '海地'], ['États-Unis', 'United States', '美国'], ['Canada', 'Canada', '加拿大'], ['France', 'France', '法国'],
-  ['Markethub — Le marché sans frontières', 'Markethub — Marketplace without borders', 'Markethub — 无界市集'],
-  ['Markethub, le marché en ligne ouvert aux vendeurs de partout.', 'Markethub, an online marketplace open to sellers everywhere.', 'Markethub，一个面向全球卖家的线上市集。'],
+  ['Rinivo World Market — Le marché sans frontières', 'Rinivo World Market — Marketplace without borders', 'Rinivo World Market — 无界市集'],
+  ['Rinivo World Market, le marché en ligne ouvert aux vendeurs de partout.', 'Rinivo World Market, an online marketplace open to sellers everywhere.', 'Rinivo World Market，一个面向全球卖家的线上市集。'],
   ['Trop de publications avec média en peu de temps. Réessaie plus tard.', 'Too many media posts in a short time. Please try again later.', '媒体发布过于频繁，请稍后重试。'],
   ['La photo est trop volumineuse.', 'The photo is too large.', '照片过大。'],
   ['MARKET', 'MARKET', '市集'], ['WITHOUT', 'WITHOUT', '无'], ['BORDERS', 'BORDERS', '界'],
   ['0,00', '0.00', '0.00'],
   ['Exemple', 'Example', '示例'], ['Annonce', 'Listing', '商品'], ['Publier', 'Post', '发布'], ['Vendre', 'Sell', '出售'],
   ['Récupérer mon compte', 'Recover my account', '找回账户'], ['Content de te revoir', 'Welcome back', '欢迎回来'],
-  ['Choisis un nouveau mot de passe pour retrouver ton compte Markethub.', 'Choose a new password to regain access to your Markethub account.', '设置新密码以重新访问 Markethub 账户。'],
+  ['Choisis un nouveau mot de passe pour retrouver ton compte Rinivo.', 'Choose a new password to regain access to your Rinivo account.', '设置新密码以重新访问 Rinivo 账户。'],
   ['Un compte te permet de publier, suivre des boutiques et échanger avec les vendeurs.', 'An account lets you post, follow shops, and message sellers.', '创建账户后即可发布内容、关注店铺并联系卖家。'],
   ['Créer mon compte', 'Create my account', '创建我的账户'], ['Envoyer le lien', 'Send link', '发送链接'],
   ['Enregistrer le nouveau mot de passe', 'Save new password', '保存新密码'], ['Me connecter', 'Log in', '登录'],
@@ -197,11 +220,11 @@ const entries = [
   ['Français · English · 中文', 'French · English · Chinese', '法语 · 英语 · 中文'],
   ['Le vendeur n’a pas encore ajouté de description.', 'The seller has not added a description yet.', '卖家尚未添加简介。'],
   ['abonnés ·', 'followers ·', '位关注者 ·'], ['Nouvelle conversation', 'New conversation', '新对话'],
-  ['Navigation du fil', 'Feed navigation', '动态导航'], ['Communauté Markethub', 'Markethub community', 'Markethub 社区'],
+  ['Navigation du fil', 'Feed navigation', '动态导航'], ['Communauté Rinivo', 'Rinivo community', 'Rinivo 社区'],
   ['Écrire', 'Message', '发消息'], ['Voir la story de', 'View story by', '查看快拍：'],
   ['Ton fil commence ici', 'Your feed starts here', '你的动态从这里开始'], ['Le fil se prépare', 'Your feed is getting ready', '动态正在准备中'],
   ['Vidéo publiée par', 'Video posted by', '视频发布者：'], ['Ouvrir la photo de', 'Open photo by', '打开照片：'],
-  ['Story de', 'Story by', '快拍作者：'], ['À découvrir sur Markethub', 'Discover on Markethub', '在 Markethub 探索'],
+  ['Story de', 'Story by', '快拍作者：'], ['À découvrir sur Rinivo', 'Discover on Rinivo', '在 Rinivo 探索'],
   ['Publier la story', 'Post story', '发布快拍'],
   ['Origine non autorisée.', 'Origin not allowed.', '来源不受允许。'],
   ['Cette application exige une connexion HTTPS.', 'This app requires an HTTPS connection.', '此应用要求使用 HTTPS 连接。'],
@@ -216,6 +239,7 @@ const entries = [
   ['Cette adresse e-mail est déjà utilisée.', 'This email address is already in use.', '此电子邮箱已被使用。'],
   ['Adresse e-mail ou mot de passe incorrect.', 'Incorrect email address or password.', '电子邮箱或密码错误。'],
   ['La récupération par e-mail n’est pas encore configurée.', 'Email recovery is not configured yet.', '电子邮件找回功能尚未配置。'],
+  ['Cette version de test n’envoie pas de courriel. Si l’adresse correspond à un compte ici, ouvre le lien de récupération ci-dessous.', 'This test version does not send emails. If the address matches an account here, open the recovery link below.', '此测试版本不会发送电子邮件。如果此地址对应此处的账户，请打开下方的恢复链接。'],
   ['Choisis un mot de passe de 12 à 128 caractères.', 'Choose a password between 12 and 128 characters.', '密码长度须为 12 至 128 个字符。'],
   ['Ce lien est invalide ou a expiré. Demande un nouveau lien.', 'This link is invalid or has expired. Request a new one.', '此链接无效或已过期，请申请新链接。'],
   ['Ton mot de passe a été changé. Connecte-toi avec le nouveau.', 'Your password has been changed. Log in with the new one.', '密码已更改，请使用新密码登录。'],
@@ -233,7 +257,7 @@ const entries = [
   ['Cette personne accepte les messages des comptes qu’elle suit uniquement.', 'This person only accepts messages from accounts they follow.', '此用户只接收来自其关注账户的消息。'],
   ['Conversation introuvable.', 'Conversation not found.', '未找到对话。'], ['Route introuvable.', 'Route not found.', '未找到此路径。'],
   ['La session n’a pas pu être vérifiée. Réessaie en touchant ton profil.', 'Your session could not be verified. Try opening your profile again.', '无法验证登录状态。请再次打开个人资料。'],
-  ['Le serveur Markethub est indisponible. Les annonces affichées sont un aperçu.', 'The Markethub server is unavailable. Listings shown are a preview.', 'Markethub 服务器暂不可用，当前商品为预览内容。'],
+  ['Le serveur Rinivo est indisponible. Les annonces affichées sont un aperçu.', 'The Rinivo server is unavailable. Listings shown are a preview.', 'Rinivo 服务器暂不可用，当前商品为预览内容。'],
   ['La recherche est indisponible.', 'Search is unavailable.', '搜索暂不可用。'],
   ['Les paramètres n’ont pas pu être enregistrés.', 'Settings could not be saved.', '设置未能保存。'],
   ['Les deux mots de passe ne correspondent pas.', 'The passwords do not match.', '两次输入的密码不一致。'],
@@ -252,7 +276,7 @@ const entries = [
   ['Tes paramètres de confidentialité sont enregistrés.', 'Your privacy settings have been saved.', '隐私设置已保存。'],
   ['Tu es déconnecté.', 'You are logged out.', '你已退出登录。'],
   ['Choisis une photo de moins de 2 Mo.', 'Choose a photo smaller than 2 MB.', '请选择小于 2 MB 的照片。'],
-  ['Ton annonce est publiée sur Markethub.', 'Your listing is live on Markethub.', '你的商品已发布到 Markethub。'],
+  ['Ton annonce est publiée sur Rinivo.', 'Your listing is live on Rinivo.', '你的商品已发布到 Rinivo。'],
   ['Lien copié. Tu peux le partager.', 'Link copied. You can share it.', '链接已复制，可以分享。'],
   ['Le partage n’est pas disponible sur cet appareil.', 'Sharing is not available on this device.', '此设备暂不支持分享。'],
   ['Le partage n’a pas abouti.', 'Sharing could not be completed.', '分享未能完成。'],
@@ -264,7 +288,8 @@ const dictionaries = Object.fromEntries(
   ['en', 'zh'].map((language, column) => [language, Object.fromEntries(entries.map(([source, ...translations]) => [source, translations[column]]))]),
 );
 
-const storageKey = 'markethub-language';
+const storageKey = 'rinivo-language';
+const legacyStorageKey = 'markethub-language';
 
 function browserStorage() {
   try { return globalThis.localStorage; } catch { return undefined; }
@@ -272,7 +297,9 @@ function browserStorage() {
 
 export function getStoredLanguage(storage = browserStorage()) {
   try {
-    const saved = storage?.getItem(storageKey);
+    const current = storage?.getItem(storageKey);
+    const saved = current ?? storage?.getItem(legacyStorageKey);
+    if (current === null && saved) storage.setItem(storageKey, saved);
     return supportedLanguages.some(({ code }) => code === saved) ? saved : 'fr';
   } catch {
     return 'fr';
@@ -303,8 +330,8 @@ export function useLanguage() {
   useEffect(() => {
     persistLanguage(language);
     document.documentElement.lang = language === 'zh' ? 'zh-CN' : language;
-    document.title = dictionaries[language]?.['Markethub — Le marché sans frontières'] || 'Markethub — Le marché sans frontières';
-    document.querySelector('meta[name="description"]')?.setAttribute('content', dictionaries[language]?.['Markethub, le marché en ligne ouvert aux vendeurs de partout.'] || 'Markethub, le marché en ligne ouvert aux vendeurs de partout.');
+    document.title = dictionaries[language]?.['Rinivo World Market — Le marché sans frontières'] || 'Rinivo World Market — Le marché sans frontières';
+    document.querySelector('meta[name="description"]')?.setAttribute('content', dictionaries[language]?.['Rinivo World Market, le marché en ligne ouvert aux vendeurs de partout.'] || 'Rinivo World Market, le marché en ligne ouvert aux vendeurs de partout.');
   }, [language]);
 
   function t(source) {

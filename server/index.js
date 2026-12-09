@@ -7,6 +7,7 @@ import { createPostgresDatabase } from './postgres-database.js';
 import { assertPostgresRuntimeRole, assertPostgresSchema } from './postgres-schema.js';
 import { assertProductionConfig } from './production-config.js';
 import { sendPasswordResetEmail } from './email.js';
+import { loadSecretFiles } from './secrets.js';
 import {
   createCipheriv,
   createDecipheriv,
@@ -21,11 +22,19 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// Accept previous secret names during a rolling deployment.
+for (const suffix of ['RUNTIME_DATABASE_URL', 'SUPABASE_PROJECT_REF', 'UPLOAD_DIR', 'COOKIE_SAMESITE']) {
+  const current = `RINIVO_${suffix}`;
+  const legacy = `MARKETHUB_${suffix}`;
+  if (!process.env[current] && process.env[legacy]) process.env[current] = process.env[legacy];
+}
+loadSecretFiles();
+
 const scrypt = promisify(scryptCallback);
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
 const dataDir = path.join(root, 'data');
-const uploadDir = process.env.MARKETHUB_UPLOAD_DIR || path.join(dataDir, 'uploads');
+const uploadDir = process.env.RINIVO_UPLOAD_DIR || path.join(dataDir, 'uploads');
 fs.mkdirSync(uploadDir, { recursive: true });
 
 function getMessageKey() {
@@ -47,14 +56,14 @@ function getMessageKey() {
 }
 
 const messageKey = getMessageKey();
-const databaseUrl = process.env.MARKETHUB_RUNTIME_DATABASE_URL || process.env.DATABASE_URL;
+const databaseUrl = process.env.RINIVO_RUNTIME_DATABASE_URL || process.env.DATABASE_URL;
 const production = process.env.NODE_ENV === 'production';
 const port = Number(process.env.PORT || 4174);
 const host = process.env.HOST || (production ? '0.0.0.0' : '127.0.0.1');
 const sessionDays = 7;
 const sessionCookie = 'mh_session';
 const allowedOrigins = new Set(
-  (process.env.APP_ORIGINS || (production ? '' : 'http://localhost:4175,http://127.0.0.1:4175,capacitor://localhost'))
+  (process.env.APP_ORIGINS || (production ? '' : 'http://localhost:4175,http://127.0.0.1:4175,capacitor://localhost,https://localhost'))
     .split(',').map((value) => value.trim()).filter(Boolean),
 );
 if (production) {
@@ -63,6 +72,7 @@ if (production) {
 }
 
 const usePostgres = Boolean(databaseUrl);
+const crossSiteCookies = production || String(process.env.RINIVO_COOKIE_SAMESITE || '').toLowerCase() === 'none';
 let db;
 if (usePostgres) {
   db = await createPostgresDatabase(databaseUrl, process.env.PG_POOL_MAX);
@@ -81,7 +91,8 @@ if (usePostgres) {
     process.stderr.write('SECURITY WARNING: database role bypasses RLS; server-side authorization is mandatory.\n');
   }
 } else {
-const dbPath = process.env.DATABASE_PATH || path.join(dataDir, 'markethub.sqlite');
+const legacyDbPath = path.join(dataDir, 'markethub.sqlite');
+const dbPath = process.env.DATABASE_PATH || (fs.existsSync(legacyDbPath) ? legacyDbPath : path.join(dataDir, 'rinivo.sqlite'));
 fs.mkdirSync(path.dirname(path.resolve(dbPath)), { recursive: true });
 db = new DatabaseSync(dbPath);
 db.exec(`
@@ -305,12 +316,12 @@ async function seedLocalDemo() {
   if (usePostgres || production || (await db.prepare('SELECT COUNT(*) AS n FROM products').get()).n > 0) return;
   const demoPasswordHash = await hashPassword(randomBytes(32).toString('base64'));
   const sellers = [
-    { id: 'demo-atelier-lakay', email: 'demo-atelier-lakay@markethub.invalid', display: 'Atelier Lakay', country: 'Haïti' },
-    { id: 'demo-maison-miro', email: 'demo-maison-miro@markethub.invalid', display: 'Maison Miro', country: 'France' },
-    { id: 'demo-soundline', email: 'demo-soundline@markethub.invalid', display: 'Soundline', country: 'États-Unis' },
-    { id: 'demo-naya-nature', email: 'demo-naya-nature@markethub.invalid', display: 'Naya Nature', country: 'Canada' },
-    { id: 'demo-ti-kreyasyon', email: 'demo-ti-kreyasyon@markethub.invalid', display: 'Ti Kreyasyon', country: 'Haïti' },
-    { id: 'demo-taller-forma', email: 'demo-taller-forma@markethub.invalid', display: 'Taller Forma', country: 'République dominicaine' },
+    { id: 'demo-atelier-lakay', email: 'demo-atelier-lakay@rinivo.invalid', display: 'Atelier Lakay', country: 'Haïti' },
+    { id: 'demo-maison-miro', email: 'demo-maison-miro@rinivo.invalid', display: 'Maison Miro', country: 'France' },
+    { id: 'demo-soundline', email: 'demo-soundline@rinivo.invalid', display: 'Soundline', country: 'États-Unis' },
+    { id: 'demo-naya-nature', email: 'demo-naya-nature@rinivo.invalid', display: 'Naya Nature', country: 'Canada' },
+    { id: 'demo-ti-kreyasyon', email: 'demo-ti-kreyasyon@rinivo.invalid', display: 'Ti Kreyasyon', country: 'Haïti' },
+    { id: 'demo-taller-forma', email: 'demo-taller-forma@rinivo.invalid', display: 'Taller Forma', country: 'République dominicaine' },
   ];
   const addUser = db.prepare('INSERT OR IGNORE INTO users(id,email,display_name,password_hash,country,created_at,is_demo) VALUES(?,?,?,?,?,?,1)');
   for (const seller of sellers) addUser.run(seller.id, seller.email, seller.display, demoPasswordHash, seller.country, new Date().toISOString());
@@ -394,7 +405,7 @@ app.use((req, res, next) => {
   if (origin) {
     res.set('Access-Control-Allow-Origin', origin);
     res.set('Access-Control-Allow-Credentials', 'true');
-    res.set('Access-Control-Allow-Headers', 'Content-Type, X-Markethub-Request');
+    res.set('Access-Control-Allow-Headers', 'Content-Type, X-Rinivo-Request, X-Markethub-Request');
     res.set('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
     res.vary('Origin');
   }
@@ -438,11 +449,11 @@ app.use((req, res, next) => express.json({
   limit: req.method === 'POST' && req.path === '/api/posts' ? '36mb' : '3mb',
   strict: true,
 })(req, res, next));
-app.use('/uploads', express.static(uploadDir, { fallthrough: false, index: false, maxAge: production ? '1h' : 0 }));
+app.use('/uploads', express.static(uploadDir, { fallthrough: true, index: false, maxAge: production ? '1h' : 0 }));
 
 function mutationGuard(req, res, next) {
   if (req.get('Origin') && !allowedOrigins.has(req.get('Origin'))) return res.status(403).json({ error: 'Origine non autorisée.' });
-  if (req.get('X-Markethub-Request') !== '1') return res.status(403).json({ error: 'Requête non autorisée.' });
+  if (req.get('X-Rinivo-Request') !== '1' && req.get('X-Markethub-Request') !== '1') return res.status(403).json({ error: 'Requête non autorisée.' });
   next();
 }
 
@@ -453,13 +464,13 @@ function cookieValue(req, name) {
 }
 
 function setSessionCookie(res, token) {
-  const sameSite = production ? 'None' : 'Lax';
-  const secure = production ? '; Secure' : '';
+  const sameSite = crossSiteCookies ? 'None' : 'Lax';
+  const secure = crossSiteCookies ? '; Secure' : '';
   res.append('Set-Cookie', `${sessionCookie}=${token}; HttpOnly; SameSite=${sameSite}; Path=/; Max-Age=${sessionDays * 86400}${secure}`);
 }
 
 function clearSessionCookie(res) {
-  res.append('Set-Cookie', `${sessionCookie}=; HttpOnly; SameSite=${production ? 'None' : 'Lax'}; Path=/; Max-Age=0${production ? '; Secure' : ''}`);
+  res.append('Set-Cookie', `${sessionCookie}=; HttpOnly; SameSite=${crossSiteCookies ? 'None' : 'Lax'}; Path=/; Max-Age=0${crossSiteCookies ? '; Secure' : ''}`);
 }
 
 app.use('/api', async (req, _res, next) => {
@@ -576,11 +587,13 @@ app.post('/api/login', authLimiter, async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
-const passwordRecoveryAcknowledgement = 'Si un compte Markethub correspond à cette adresse, un lien de récupération sera envoyé.';
+const passwordRecoveryAcknowledgement = 'Si un compte Rinivo correspond à cette adresse, un lien de récupération sera envoyé.';
+const passwordRecoveryDevelopmentNotice = 'Cette version de test n’envoie pas de courriel. Si l’adresse correspond à un compte ici, ouvre le lien de récupération ci-dessous.';
 
 app.post('/api/forgot-password', passwordResetRequestLimiter, async (req, res, next) => {
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.RESEND_FROM_EMAIL;
+  const emailConfigured = Boolean(apiKey && from);
   const configuredAppUrl = process.env.PUBLIC_APP_URL;
   if (production && (!apiKey || !from || !configuredAppUrl)) {
     return res.status(503).json({ error: 'La récupération par e-mail n’est pas encore configurée.' });
@@ -589,10 +602,12 @@ app.post('/api/forgot-password', passwordResetRequestLimiter, async (req, res, n
   try {
     const email = cleanText(req.body?.email, 254).toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return res.status(202).json({ message: passwordRecoveryAcknowledgement });
+      return res.status(202).json({ message: !production && !emailConfigured ? passwordRecoveryDevelopmentNotice : passwordRecoveryAcknowledgement });
     }
     const user = await db.prepare('SELECT id,display_name FROM users WHERE lower(email)=? AND is_demo=0').get(email);
-    if (!user) return res.status(202).json({ message: passwordRecoveryAcknowledgement });
+    if (!user) {
+      return res.status(202).json({ message: !production && !emailConfigured ? passwordRecoveryDevelopmentNotice : passwordRecoveryAcknowledgement });
+    }
 
     const origin = configuredAppUrl || req.get('Origin') || 'http://127.0.0.1:4175';
     const appUrl = new URL(origin);
@@ -611,7 +626,7 @@ app.post('/api/forgot-password', passwordResetRequestLimiter, async (req, res, n
 
     const resetUrl = new URL('/', appUrl.origin);
     resetUrl.searchParams.set('resetToken', rawToken);
-    if (apiKey && from) {
+    if (emailConfigured) {
       try {
         await sendPasswordResetEmail({
           apiKey,
@@ -628,8 +643,8 @@ app.post('/api/forgot-password', passwordResetRequestLimiter, async (req, res, n
     }
 
     res.status(202).json({
-      message: passwordRecoveryAcknowledgement,
-      ...(!production && !(apiKey && from) ? { resetUrl: resetUrl.toString() } : {}),
+      message: !production && !emailConfigured ? passwordRecoveryDevelopmentNotice : passwordRecoveryAcknowledgement,
+      ...(!production && !emailConfigured ? { resetUrl: resetUrl.toString() } : {}),
     });
   } catch (error) { next(error); }
 });
@@ -818,6 +833,16 @@ function saveVideo(dataUrl) {
   return `/uploads/${name}`;
 }
 
+function removeLocalUpload(imageUrl) {
+  if (typeof imageUrl !== 'string') return;
+  const match = imageUrl.match(/^\/uploads\/([a-f0-9-]{36}\.(?:jpg|png|webp|mp4))$/i);
+  if (!match) return;
+  const filePath = path.resolve(uploadDir, match[1]);
+  if (!filePath.startsWith(`${path.resolve(uploadDir)}${path.sep}`)) return;
+  try { fs.unlinkSync(filePath); }
+  catch (error) { if (error.code !== 'ENOENT') process.stderr.write(`Rinivo media cleanup failed: ${error.message}\n`); }
+}
+
 app.get('/api/feed', async (req, res) => {
   const rows = (await db.prepare(`SELECT p.id,p.user_id,p.caption,p.image_url,p.created_at,
       u.display_name AS author_name,CASE WHEN u.show_country=1 THEN u.country ELSE '' END AS author_country,
@@ -860,6 +885,15 @@ app.post('/api/posts', requireAuth, async (req, res) => {
     id, userId: req.user.id, author: author.display_name, country: author.country, caption,
     image: imageUrl, mediaType: req.body?.videoDataUrl ? 'video' : 'image', createdAt, likeCount: 0, likedByMe: false, commentCount: 0,
   } });
+});
+
+app.delete('/api/posts/:postId', requireAuth, async (req, res) => {
+  const post = await db.prepare('SELECT id,user_id,image_url FROM posts WHERE id=?').get(req.params.postId);
+  if (!post || post.user_id !== req.user.id) return res.status(404).json({ error: 'Publication introuvable.' });
+  const deleted = await db.prepare('DELETE FROM posts WHERE id=? AND user_id=?').run(post.id, req.user.id);
+  if (!deleted.changes) return res.status(404).json({ error: 'Publication introuvable.' });
+  removeLocalUpload(post.image_url);
+  res.json({ deleted: true });
 });
 
 app.post('/api/posts/:postId/like', requireAuth, async (req, res) => {
@@ -1029,6 +1063,15 @@ app.get('/api/conversations/:conversationId/messages', requireAuth, async (req, 
   res.json({ messages });
 });
 
+app.delete('/api/conversations/:conversationId/messages/:messageId', requireAuth, async (req, res) => {
+  const conversation = await participantConversation(req.params.conversationId, req.user.id);
+  if (!conversation) return res.status(404).json({ error: 'Message introuvable.' });
+  const result = await db.prepare('DELETE FROM messages WHERE id=? AND conversation_id=? AND sender_id=?')
+    .run(req.params.messageId, conversation.id, req.user.id);
+  if (!result.changes) return res.status(404).json({ error: 'Message introuvable.' });
+  res.json({ deleted: true });
+});
+
 app.post('/api/conversations/:conversationId/messages', requireAuth, async (req, res) => {
   const conversation = await participantConversation(req.params.conversationId, req.user.id);
   if (!conversation) return res.status(404).json({ error: 'Conversation introuvable.' });
@@ -1055,12 +1098,12 @@ if (production) {
 
 app.use((error, _req, res, _next) => {
   if (error?.type === 'entity.too.large') return res.status(413).json({ error: 'La photo est trop volumineuse.' });
-  process.stderr.write(`Markethub request failed: ${error?.message || 'unknown error'}\n`);
+  process.stderr.write(`Rinivo request failed: ${error?.message || 'unknown error'}\n`);
   res.status(500).json({ error: 'Une erreur est survenue. Réessaie.' });
 });
 
 const server = app.listen(port, host, () => {
-  process.stdout.write(`Markethub API ready at http://${host}:${port}\n`);
+  process.stdout.write(`Rinivo API ready at http://${host}:${port}\n`);
 });
 
 function shutdown() {

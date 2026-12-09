@@ -8,12 +8,13 @@ assert.equal(translate('zh', 'Marché'), '市集');
 assert.equal(translate('fr', 'Marché'), 'Marché');
 assert.equal(translate('en', '  Marché '), '  Marketplace ');
 
-let stored = null;
+const values = new Map([['markethub-language', 'zh']]);
 const storage = {
-  getItem(key) { assert.equal(key, 'markethub-language'); return stored; },
-  setItem(key, value) { assert.equal(key, 'markethub-language'); stored = value; },
+  getItem(key) { return values.get(key) ?? null; },
+  setItem(key, value) { assert.equal(key, 'rinivo-language'); values.set(key, value); },
 };
-assert.equal(getStoredLanguage(storage), 'fr');
+assert.equal(getStoredLanguage(storage), 'zh');
+assert.equal(values.get('rinivo-language'), 'zh');
 assert.equal(persistLanguage('zh', storage), true);
 assert.equal(getStoredLanguage(storage), 'zh');
 assert.equal(persistLanguage('invalid', storage), false);

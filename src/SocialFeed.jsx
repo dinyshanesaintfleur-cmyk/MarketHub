@@ -2,10 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft, ArrowRight, Camera, Check, Clock3, Heart, ImagePlus, Video,
   MapPin, MessageCircle, Plus, Send, Settings, Share2, ShoppingBag,
-  Sparkles, Store, Users, X,
+  Sparkles, Store, Trash2, Users, X,
 } from 'lucide-react';
 
-const apiBase = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+const apiBase = (import.meta.env.DEV ? '' : import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
 const MAX_VIDEO_BYTES = 25_000_000;
 const MAX_VIDEO_SECONDS = 120;
 
@@ -69,7 +69,25 @@ export default function SocialFeed({ api, user, following = [], onRequireAccount
   const [videoPreview, setVideoPreview] = useState('');
   const [composerError, setComposerError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [deletingPostId, setDeletingPostId] = useState('');
   const [notice, setNotice] = useState('');
+
+  async function deletePost(post) {
+    if (!user || post.userId !== user.id || deletingPostId) return;
+    if (!window.confirm(t("Supprimer cette publication ?"))) return;
+    setDeletingPostId(post.id);
+    try {
+      await api(`/posts/${encodeURIComponent(post.id)}`, { method: 'DELETE' });
+      setPosts((current) => current.filter((item) => item.id !== post.id));
+      setCommentsOpen((current) => current === post.id ? '' : current);
+      setNotice('Publication supprimée.');
+      window.setTimeout(() => setNotice(''), 3000);
+    } catch (error) {
+      setNotice(error.message || 'La publication n’a pas pu être supprimée.');
+    } finally {
+      setDeletingPostId('');
+    }
+  }
 
   async function loadFeed() {
     setLoading(true);
@@ -120,6 +138,19 @@ export default function SocialFeed({ api, user, following = [], onRequireAccount
     if (activeFilter === 'Abonnements') return post.userId === user?.id;
     return true;
   }), [posts, selectedProfile, activeFilter, following, user]);
+
+  const suggestedMembers = useMemo(() => {
+    const members = new Map();
+    for (const post of posts) {
+      if (!post.userId || post.userId === user?.id || members.has(post.userId)) continue;
+      members.set(post.userId, {
+        id: post.userId,
+        displayName: post.author,
+        country: post.country,
+      });
+    }
+    return [...members.values()].slice(0, 4);
+  }, [posts, user]);
 
   async function toggleLike(post) {
     if (!user) return onRequireAccount('login', { type: 'feed-like', postId: post.id });
@@ -307,15 +338,15 @@ export default function SocialFeed({ api, user, following = [], onRequireAccount
           <button onClick={onMessages}><MessageCircle size={18} />{t(" Messages")}</button>
           <button onClick={requestProfile}><Store size={18} />{t(" Mon espace")}</button>
           <button className="social-side-publish" onClick={() => user ? setPostOpen(true) : onRequireAccount('register', { type: 'post' })}><Plus size={18} />{t(" Créer")}</button>
-          <div className="social-side-foot"><strong>{t("Markethub")}</strong><span>{t("Les idées voyagent.")}</span></div>
+          <div className="social-side-foot"><strong>Rinivo</strong><span>{t("Les idées voyagent.")}</span></div>
         </aside>
 
         <section className="social-timeline" aria-label={selectedProfile ? `${t('Publications de')} ${selectedProfile.displayName}` : t('Fil d’actualité')}>
-          {selectedProfile && <div className="profile-banner"><button aria-label={t("Retour au fil")} onClick={() => setSelectedProfile(null)}><ArrowLeft size={18} /></button><div className="profile-avatar">{selectedProfile.displayName?.slice(0, 1) || t("M")}</div><div className="profile-banner-copy"><h1>{selectedProfile.displayName}</h1><p><MapPin size={13} />{t(" ")}{selectedProfile.country ? t(selectedProfile.country) : t("Communauté Markethub")}{t(" · ")}{posts.filter((post) => post.userId === selectedProfile.id).length}{t(" publications")}</p>{selectedProfile.id === user?.id && <span className="profile-role">{user.accountType === 'seller' ? t("Compte vendeur") : t("Utilisateur normal")}</span>}</div><div className="profile-banner-actions">{selectedProfile.id === user?.id ? <><button className="button button-outline" onClick={onChangeAccountType}>{t("Type de compte")}</button><button className="button button-outline profile-settings-button" onClick={onOpenSettings}><Settings size={15} />{t(" Paramètres")}</button></> : <><button className="button button-outline" onClick={() => onFollow?.({ sellerId: selectedProfile.id, seller: selectedProfile.displayName })}>{following.includes(selectedProfile.id) ? t("Suivi") : t("Suivre")}</button>{user && following.includes(selectedProfile.id) && <button className="button button-dark" onClick={() => onMessageUser?.({ id: selectedProfile.id, displayName: selectedProfile.displayName })}><MessageCircle size={15} />{t(" Écrire")}</button>}</>}</div></div>}
+          {selectedProfile && <div className="profile-banner"><button aria-label={t("Retour au fil")} onClick={() => setSelectedProfile(null)}><ArrowLeft size={18} /></button><div className="profile-avatar">{selectedProfile.displayName?.slice(0, 1) || t("M")}</div><div className="profile-banner-copy"><h1>{selectedProfile.displayName}</h1><p><MapPin size={13} />{t(" ")}{selectedProfile.country ? t(selectedProfile.country) : t("Communauté Rinivo")}{t(" · ")}{posts.filter((post) => post.userId === selectedProfile.id).length}{t(" publications")}</p>{selectedProfile.id === user?.id && <span className="profile-role">{user.accountType === 'seller' ? t("Compte vendeur") : t("Utilisateur normal")}</span>}</div><div className="profile-banner-actions">{selectedProfile.id === user?.id ? <><button className="button button-outline" onClick={onChangeAccountType}>{t("Type de compte")}</button><button className="button button-outline profile-settings-button" onClick={onOpenSettings}><Settings size={15} />{t(" Paramètres")}</button></> : <><button className="button button-outline" onClick={() => onFollow?.({ sellerId: selectedProfile.id, seller: selectedProfile.displayName })}>{following.includes(selectedProfile.id) ? t("Suivi") : t("Suivre")}</button>{user && following.includes(selectedProfile.id) && <button className="button button-dark" onClick={() => onMessageUser?.({ id: selectedProfile.id, displayName: selectedProfile.displayName })}><MessageCircle size={15} />{t(" Écrire")}</button>}</>}</div></div>}
 
           {!selectedProfile && <>
             <section className="stories-panel" aria-label={t("Stories")}>
-              <div className="feed-section-heading"><div><span className="section-kicker">{t("LES MOMENTS DU JOUR")}</span><h1>{t("Stories des boutiques")}</h1></div><span className="story-lifetime"><Clock3 size={13} />{t(" 24 h")}</span></div>
+              <div className="feed-section-heading"><div><span className="section-kicker">{t("LES MOMENTS DU JOUR")}</span><h1>{t("Moments partagés")}</h1></div><span className="story-lifetime"><Clock3 size={13} />{t(" 24 h")}</span></div>
               <div className="stories-strip">
                 <button className="story-card story-own" onClick={() => user ? setStoryOpen(true) : onRequireAccount('register', { type: 'story' })}>
                   <span className="story-cover own-cover"><span className="story-add"><Plus size={17} /></span></span>
@@ -325,26 +356,26 @@ export default function SocialFeed({ api, user, following = [], onRequireAccount
                   <span className="story-cover" style={{ backgroundImage: `url("${imageSource(story.image)}")` }}><span className="story-avatar-ring"><span>{story.author.slice(0, 1)}</span></span></span>
                   <span className="story-author">{story.author}</span>
                 </button>)}
-                {!loading && !stories.length && <p className="stories-empty">{t("Les stories des boutiques apparaîtront ici.")}</p>}
+                {!loading && !stories.length && <p className="stories-empty">{t("Les stories des membres apparaîtront ici.")}</p>}
               </div>
             </section>
 
             <section className="composer-prompt" aria-label={t("Créer une publication")}>
               <div className="feed-avatar">{user?.displayName?.slice(0, 1) || t("M")}</div>
-              <button className="composer-open" onClick={() => user ? setPostOpen(true) : onRequireAccount('register', { type: 'post' })}>{user ? t("Quoi de neuf dans ta boutique ?") : t("Partage une idée avec la communauté…")}</button>
+              <button className="composer-open" onClick={() => user ? setPostOpen(true) : onRequireAccount('register', { type: 'post' })}>{t("Quoi de neuf ?")}</button>
               <button className="composer-photo" aria-label={t("Créer une publication photo")} onClick={() => user ? setPostOpen(true) : onRequireAccount('register', { type: 'post' })}><ImagePlus size={19} /></button>
               <button className="composer-photo" aria-label={t("Publier une vidéo")} onClick={() => user ? setPostOpen(true) : onRequireAccount('register', { type: 'post' })}><Video size={19} /></button>
             </section>
 
-            <div className="feed-filter-row"><div><span className="section-kicker">{t("LE FIL MARKET HUB")}</span><h2>{language === "fr" ? <>{t("À découvrir ")}<em>{t("ensemble.")}</em></> : t("À découvrir ensemble.")}</h2></div><div className="feed-filter-buttons"><button className={activeFilter === 'Pour toi' ? 'selected' : ''} onClick={() => setActiveFilter('Pour toi')}>{t("Pour toi")}</button><button className={activeFilter === 'Abonnements' ? 'selected' : ''} onClick={() => { if (!user) return onRequireAccount('login', { type: 'following-feed' }); setActiveFilter('Abonnements'); }}>{t("Abonnements")}</button></div></div>
+            <div className="feed-filter-row"><div><span className="section-kicker">{t("LE FIL RINIVO")}</span><h2>{t("Fil d’actualité")}</h2></div><div className="feed-filter-buttons"><button className={activeFilter === 'Pour toi' ? 'selected' : ''} onClick={() => setActiveFilter('Pour toi')}>{t("Pour toi")}</button><button className={activeFilter === 'Abonnements' ? 'selected' : ''} onClick={() => { if (!user) return onRequireAccount('login', { type: 'following-feed' }); setActiveFilter('Abonnements'); }}>{t("Abonnements")}</button></div></div>
           </>}
 
           {feedError && <div className="feed-error" role="alert">{t(feedError)}<button onClick={loadFeed}>{t("Réessayer")}</button></div>}
           {loading && <div className="feed-loading" aria-label={t("Chargement du fil")}><span /><span /><span /></div>}
-          {!loading && !visiblePosts.length && <div className="feed-empty"><div className="empty-icon"><Sparkles size={24} /></div><h3>{selectedProfile ? t("Pas encore de publication") : activeFilter === 'Abonnements' ? t("Ton fil commence ici") : t("Le fil se prépare")}</h3><p>{selectedProfile ? t("Cette boutique partagera bientôt ses nouveautés.") : t("Suis des boutiques pour voir leurs nouveautés et leurs idées.")}</p><button className="button button-dark" onClick={selectedProfile ? () => setSelectedProfile(null) : onMarket}>{selectedProfile ? t("Retour au fil") : t("Découvrir le marché")}{t(" ")}<ArrowRight size={15} /></button></div>}
+          {!loading && !visiblePosts.length && <div className="feed-empty"><div className="empty-icon"><Sparkles size={24} /></div><h3>{selectedProfile ? t("Pas encore de publication") : activeFilter === 'Abonnements' ? t("Ton fil commence ici") : t("Le fil se prépare")}</h3><p>{selectedProfile ? t("Cette boutique partagera bientôt ses nouveautés.") : t("Suis des personnes pour voir leurs publications et leurs idées.")}</p><button className="button button-dark" onClick={selectedProfile ? () => setSelectedProfile(null) : onMarket}>{selectedProfile ? t("Retour au fil") : t("Découvrir le marché")}{t(" ")}<ArrowRight size={15} /></button></div>}
 
           {visiblePosts.map((post) => <article className="social-post" id={`post-${post.id}`} key={post.id}>
-            <header className="post-header"><button className="post-author-avatar" onClick={() => void openProfile({ id: post.userId, displayName: post.author, country: post.country })}>{post.author.slice(0, 1)}</button><div className="post-author-copy"><button className="post-author-name" onClick={() => void openProfile({ id: post.userId, displayName: post.author, country: post.country })}>{post.author}</button><span>{post.country ? `${t(post.country)} · ` : ''}{timeAgo(post.createdAt, language)}</span></div>{post.userId !== user?.id && <div className="post-header-actions"><button className="post-follow" onClick={() => onFollow?.({ sellerId: post.userId, seller: post.author })}>{following.includes(post.userId) ? t("Suivi") : t("Suivre")}</button>{user && following.includes(post.userId) && <button className="post-message" onClick={() => onMessageUser?.({ id: post.userId, displayName: post.author })}><MessageCircle size={13} />{t(" Écrire")}</button>}</div>}</header>
+            <header className="post-header"><button className="post-author-avatar" onClick={() => void openProfile({ id: post.userId, displayName: post.author, country: post.country })}>{post.author.slice(0, 1)}</button><div className="post-author-copy"><button className="post-author-name" onClick={() => void openProfile({ id: post.userId, displayName: post.author, country: post.country })}>{post.author}</button><span>{post.country ? `${t(post.country)} · ` : ''}{timeAgo(post.createdAt, language)}</span></div>{post.userId === user?.id && post.mediaType === 'video' && <div className="post-header-actions"><button className="post-delete" aria-label={t("Supprimer ma publication")} title={t("Supprimer ma publication")} disabled={deletingPostId === post.id} onClick={() => void deletePost(post)}><Trash2 size={16} />{t(deletingPostId === post.id ? "Suppression…" : "Supprimer")}</button></div>}{post.userId !== user?.id && <div className="post-header-actions"><button className="post-follow" onClick={() => onFollow?.({ sellerId: post.userId, seller: post.author })}>{following.includes(post.userId) ? t("Suivi") : t("Suivre")}</button>{user && following.includes(post.userId) && <button className="post-message" onClick={() => onMessageUser?.({ id: post.userId, displayName: post.author })}><MessageCircle size={13} />{t(" Écrire")}</button>}</div>}</header>
             {post.caption && <p className="post-caption">{post.caption}</p>}
             {post.image && (post.mediaType === 'video' || /\.mp4(?:$|[?#])/i.test(post.image))
               ? <video className="post-video" src={imageSource(post.image)} controls preload="metadata" playsInline aria-label={`${t('Vidéo publiée par')} ${post.author}`} />
@@ -355,17 +386,78 @@ export default function SocialFeed({ api, user, following = [], onRequireAccount
           </article>)}
         </section>
 
-        <aside className="social-right-rail" aria-label={t("Découvertes Markethub")}>
-          <div className="market-mini-card"><div className="section-kicker">{t("LA PLACE DE MARCHÉ")}</div><h2>{t("Découvre les trouvailles du moment.")}</h2><p>{t("Parcours les produits de créateurs et vendeurs indépendants dans plusieurs pays.")}</p><button className="button button-dark" onClick={onMarket}>{t("Explorer le marché ")}<ArrowRight size={15} /></button></div>
-          <div className="community-card"><span className="community-icon"><Users size={18} /></span><div><strong>{t("Une communauté ouverte")}</strong><p>{t("Des vendeurs, des idées et des histoires de partout.")}</p></div></div>
-          <div className="social-country-card"><div className="section-kicker">{t("PLUSIEURS MARCHÉS")}</div><strong>{t("Haïti · France · Canada · États-Unis")}</strong><span>{t("et d’autres destinations")}</span></div>
-          <p className="social-legal">{t("Markethub · Les idées voyagent.")}<br />{t("Les stories disparaissent après 24 heures.")}</p>
+        <aside className="social-right-rail" aria-label={t("Découvertes Rinivo")}>
+          <section className="people-suggestions" aria-label={t("Membres à découvrir")}>
+            <div className="suggestions-heading"><div><span className="section-kicker">{t("TA COMMUNAUTÉ")}</span><h2>{t("Membres à découvrir")}</h2></div><Users size={18} /></div>
+            {suggestedMembers.length ? suggestedMembers.map((member) => {
+              const isFollowing = following.includes(member.id);
+              return <div className="suggested-member" key={member.id}>
+                <button className="suggested-member-profile" onClick={() => void openProfile(member)}>
+                  <span className="suggested-member-avatar">{member.displayName?.slice(0, 1) || t("M")}</span>
+                  <span className="suggested-member-copy"><strong>{member.displayName}</strong><small>{member.country ? t(member.country) : t("Membre Rinivo")}</small></span>
+                </button>
+                <button className={isFollowing ? "suggestion-message" : "suggestion-follow"} onClick={() => isFollowing
+                  ? onMessageUser?.({ id: member.id, displayName: member.displayName })
+                  : onFollow?.({ sellerId: member.id, seller: member.displayName })}>
+                  {isFollowing ? <MessageCircle size={14} /> : <Plus size={14} />}
+                  {t(isFollowing ? "Écrire" : "Suivre")}
+                </button>
+              </div>;
+            }) : <p className="suggestions-empty">{t("Les nouveaux membres apparaîtront ici.")}</p>}
+          </section>
+          <section className="market-mini-card market-mini-card-compact">
+            <span className="market-mini-icon"><ShoppingBag size={17} /></span>
+            <div><div className="section-kicker">{t("LE MARCHÉ")}</div><p>{t("Découvre les produits partagés par la communauté.")}</p></div>
+            <button className="market-mini-link" onClick={onMarket}>{t("Explorer le marché")}<ArrowRight size={15} /></button>
+          </section>
+          <p className="social-legal">{t("Rinivo · Les idées voyagent.")}<br />{t("Les stories disparaissent après 24 heures.")}</p>
         </aside>
       </div>
 
-      {selectedStory && <div className="story-viewer-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedStory(null); }}><section className="story-viewer" role="dialog" aria-modal="true" aria-label={`${t('Story de')} ${selectedStory.author}`}><img src={imageSource(selectedStory.image)} alt="" /><div className="story-viewer-shade" /><div className="story-progress"><span /></div><div className="story-viewer-head"><span className="story-avatar-ring"><span>{selectedStory.author.slice(0, 1)}</span></span><strong>{selectedStory.author}</strong><small>{selectedStory.createdAt ? timeAgo(selectedStory.createdAt, language) : t("À la une")}</small><button aria-label={t("Fermer la story")} onClick={() => setSelectedStory(null)}><X size={21} /></button></div><div className="story-viewer-caption">{selectedStory.caption || t("À découvrir sur Markethub")}</div></section></div>}
+      {selectedStory && <div className="story-viewer-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedStory(null); }}><section className="story-viewer" role="dialog" aria-modal="true" aria-label={`${t('Story de')} ${selectedStory.author}`}><img src={imageSource(selectedStory.image)} alt="" /><div className="story-viewer-shade" /><div className="story-progress"><span /></div><div className="story-viewer-head"><span className="story-avatar-ring"><span>{selectedStory.author.slice(0, 1)}</span></span><strong>{selectedStory.author}</strong><small>{selectedStory.createdAt ? timeAgo(selectedStory.createdAt, language) : t("À la une")}</small><button aria-label={t("Fermer la story")} onClick={() => setSelectedStory(null)}><X size={21} /></button></div><div className="story-viewer-caption">{selectedStory.caption || t("À découvrir sur Rinivo")}</div></section></div>}
 
-      {(postOpen || storyOpen) && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) resetComposer(); }}><section className="sell-modal social-composer-modal" role="dialog" aria-modal="true" aria-labelledby="social-compose-title"><div className="modal-heading"><div><div className="section-kicker">{storyOpen ? t("VISIBLE PENDANT 24 HEURES") : t("PARTAGER AVEC LA COMMUNAUTÉ")}</div><h2 id="social-compose-title">{storyOpen ? t("Créer une story") : t("Nouvelle publication")}</h2></div><button className="icon-button" aria-label={t("Fermer")} onClick={resetComposer}><X size={20} /></button></div><form className="sell-form" onSubmit={storyOpen ? publishStory : publishPost}><label>{storyOpen ? t("Ta story") : t("Ton message")}<textarea value={storyOpen ? storyCaption : composerCaption} onChange={(event) => storyOpen ? setStoryCaption(event.target.value) : setComposerCaption(event.target.value)} rows={3} maxLength={storyOpen ? 180 : 2200} placeholder={t(storyOpen ? 'Ajoute une légende courte…' : 'Raconte ce qui se passe dans ta boutique…')} /></label>{!storyOpen && <label className="photo-upload">{imagePreview ? <img src={imagePreview} alt={t("Aperçu de la photo")} /> : <span className="upload-icon"><Camera size={20} /></span>}<span><strong>{t("Ajouter une photo")}</strong><small>{t("JPG, PNG ou WebP · 2 Mo maximum")}</small></span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void chooseImage(event)} /></label>}{storyOpen && <label className="photo-upload">{imagePreview ? <img src={imagePreview} alt={t("Aperçu de la photo")} /> : <span className="upload-icon"><Camera size={20} /></span>}<span><strong>{t("Ajouter une photo")}</strong><small>{t("JPG, PNG ou WebP · 2 Mo maximum")}</small></span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void chooseImage(event)} /></label>}{videoPreview && !storyOpen && <video className="compose-video-preview" src={videoPreview} controls muted playsInline aria-label={t("Aperçu de la vidéo choisie")} />}{!storyOpen && <label className="photo-upload"><span className="upload-icon"><Video size={20} /></span><span><strong>{videoPreview ? t("Remplacer la vidéo") : t("Ajouter une vidéo")}</strong><small>{t("MP4 · 2 minutes maximum · 25 Mo maximum")}</small></span><input type="file" accept="video/mp4,.mp4" onChange={(event) => void chooseVideo(event)} /></label>}{composerError && <p className="form-notice" role="alert">{t(composerError)}</p>}<button className="button button-dark publish-button" type="submit" disabled={busy}>{busy ? t("Publication…") : storyOpen ? t("Publier la story") : t("Publier")}{t(" ")}<ArrowRight size={16} /></button></form></section></div>}
+      {(postOpen || storyOpen) && (
+        <div className="modal-backdrop" role="presentation" onMouseDown={(event) => {
+          if (event.target === event.currentTarget) resetComposer();
+        }}>
+          <section className="sell-modal social-composer-modal" role="dialog" aria-modal="true" aria-labelledby="social-compose-title">
+            <div className="modal-heading">
+              <div>
+                <div className="section-kicker">{storyOpen ? t("VISIBLE PENDANT 24 HEURES") : t("PARTAGER AVEC LA COMMUNAUTÉ")}</div>
+                <h2 id="social-compose-title">{storyOpen ? t("Créer une story") : t("Nouvelle publication")}</h2>
+              </div>
+              <button className="icon-button" aria-label={t("Fermer")} onClick={resetComposer}><X size={20} /></button>
+            </div>
+            <form className="sell-form" onSubmit={storyOpen ? publishStory : publishPost}>
+              <label>
+                {storyOpen ? t("Ta story") : t("Ton message")}
+                <textarea
+                  value={storyOpen ? storyCaption : composerCaption}
+                  onChange={(event) => storyOpen ? setStoryCaption(event.target.value) : setComposerCaption(event.target.value)}
+                  rows={3}
+                  maxLength={storyOpen ? 180 : 2200}
+                  placeholder={t(storyOpen ? "Ajoute une légende courte…" : "Partage ce que tu veux raconter…")}
+                />
+              </label>
+              <label className="photo-upload">
+                {imagePreview ? <img src={imagePreview} alt={t("Aperçu de la photo")} /> : <span className="upload-icon"><Camera size={20} /></span>}
+                <span><strong>{t("Ajouter une photo")}</strong><small>{t("JPG, PNG ou WebP · 2 Mo maximum")}</small></span>
+                <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void chooseImage(event)} />
+              </label>
+              {videoPreview && !storyOpen && <video className="compose-video-preview" src={videoPreview} controls muted playsInline aria-label={t("Aperçu de la vidéo choisie")} />}
+              {!storyOpen && <label className="photo-upload">
+                <span className="upload-icon"><Video size={20} /></span>
+                <span><strong>{videoPreview ? t("Remplacer la vidéo") : t("Ajouter une vidéo")}</strong><small>{t("MP4 · 2 minutes maximum · 25 Mo maximum")}</small></span>
+                <input type="file" accept="video/mp4,.mp4" onChange={(event) => void chooseVideo(event)} />
+              </label>}
+              {composerError && <p className="form-notice" role="alert">{t(composerError)}</p>}
+              <button className="button button-dark publish-button" type="submit" disabled={busy}>
+                {busy ? t("Publication…") : storyOpen ? t("Publier la story") : t("Publier")}<ArrowRight size={16} />
+              </button>
+            </form>
+          </section>
+        </div>
+      )}
       {notice && <div className="toast" role="status"><Check size={16} />{t(notice)}</div>}
     </main>
   );

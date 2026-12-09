@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const supabaseCa = fs.readFileSync(path.join(root, 'certs', 'supabase-prod-ca-2021.crt'), 'utf8');
-const sourcePath = path.resolve(process.env.DATABASE_PATH || path.join(root, 'data', 'markethub.sqlite'));
+const legacySourcePath = path.join(root, 'data', 'markethub.sqlite');
+const sourcePath = path.resolve(process.env.DATABASE_PATH || (fs.existsSync(legacySourcePath) ? legacySourcePath : path.join(root, 'data', 'rinivo.sqlite')));
 const apply = process.argv.includes('--apply');
 const excludeDemo = process.argv.includes('--exclude-demo');
 
@@ -115,7 +116,7 @@ try {
       }
 
       await client.query('COMMIT');
-      console.log('\nImport terminé. Les sessions ont été ignorées; reconnecte les comptes dans Markethub.');
+      console.log('\nImport terminé. Les sessions ont été ignorées; reconnecte les comptes dans Rinivo.');
     } catch (error) {
       if (client) await client.query('ROLLBACK').catch(() => {});
       throw error;

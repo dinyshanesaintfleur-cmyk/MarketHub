@@ -7,6 +7,11 @@ supabase/.temp/
 .env
 .env.*
 !.env.example
+!.env.production.example
+!.caddy.env.example
+secrets/
+backups/
+.caddy.env
 data/
 coverage/
 android/.gradle/

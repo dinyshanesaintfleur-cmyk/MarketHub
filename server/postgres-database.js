@@ -35,7 +35,7 @@ export async function createPostgresDatabase(connectionString, poolMax = 10) {
   });
   pool.on('error', (error) => {
     const code = typeof error?.code === 'string' ? error.code : 'unknown';
-    process.stderr.write(`Markethub discarded an idle PostgreSQL connection after a transport error (${code}).\n`);
+    process.stderr.write(`Rinivo discarded an idle PostgreSQL connection after a transport error (${code}).\n`);
   });
 
   try {

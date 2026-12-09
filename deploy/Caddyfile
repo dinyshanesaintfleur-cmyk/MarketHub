@@ -1,0 +1,4 @@
+{$RINIVO_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy rinivo:8080
+}

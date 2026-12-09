@@ -2,24 +2,28 @@ import 'dotenv/config';
 import { spawn } from 'node:child_process';
 import { assertSupabaseProjectRef } from './supabase-project-ref.mjs';
 
-const databaseUrl = process.env.MARKETHUB_RUNTIME_DATABASE_URL || process.env.DATABASE_URL;
+const databaseUrl = process.env.RINIVO_RUNTIME_DATABASE_URL || process.env.DATABASE_URL;
 if (!databaseUrl) {
   process.stderr.write('DATABASE_URL is missing. Configure it in the local .env file first.\n');
   process.exit(1);
 }
 
-const expectedProjectRef = process.env.MARKETHUB_SUPABASE_PROJECT_REF || 'rmmpadzgkuizshobvshl';
+const expectedProjectRef = process.env.RINIVO_SUPABASE_PROJECT_REF;
+if (!/^[a-z0-9]{20}$/.test(expectedProjectRef || '')) {
+  process.stderr.write('RINIVO_SUPABASE_PROJECT_REF must be set to the 20-character project reference from Supabase.\n');
+  process.exit(1);
+}
 try {
   const projectRef = assertSupabaseProjectRef(databaseUrl, expectedProjectRef);
-  process.stdout.write(`Using the configured Markethub Supabase project (${projectRef}).\n`);
+  process.stdout.write(`Using the configured Rinivo Supabase project (${projectRef}).\n`);
 } catch (error) {
-  process.stderr.write(`${error.message}\nSupabase preview was not started. Check DATABASE_URL and MARKETHUB_SUPABASE_PROJECT_REF.\n`);
+  process.stderr.write(`${error.message}\nSupabase preview was not started. Check DATABASE_URL and RINIVO_SUPABASE_PROJECT_REF.\n`);
   process.exit(1);
 }
 
 const node = process.execPath;
-const apiPort = Number(process.env.MARKETHUB_API_PORT || 4176);
-const webPort = Number(process.env.MARKETHUB_WEB_PORT || 4177);
+const apiPort = Number(process.env.RINIVO_API_PORT || 4176);
+const webPort = Number(process.env.RINIVO_WEB_PORT || 4177);
 const apiUrl = `http://127.0.0.1:${apiPort}`;
 const appOrigins = new Set((process.env.APP_ORIGINS || '').split(',').map((origin) => origin.trim()).filter(Boolean));
 appOrigins.add(`http://127.0.0.1:${webPort}`);
@@ -40,7 +44,7 @@ function start(args, env) {
   const child = spawn(node, args, { env, stdio: 'inherit' });
   children.push(child);
   child.on('error', (error) => {
-    process.stderr.write(`Markethub Supabase development process failed: ${error.message}\n`);
+    process.stderr.write(`Rinivo Supabase development process failed: ${error.message}\n`);
     stop(1);
   });
   child.on('exit', (code) => {
@@ -69,7 +73,7 @@ for (let attempt = 0; attempt < 100 && !ready && !stopping; attempt += 1) {
     const body = await response.json();
     if (response.ok && body.database === 'postgres') ready = true;
     else if (response.ok) {
-      process.stderr.write(`Markethub API answered with database=${body.database}; refusing to start the Supabase web preview.\n`);
+      process.stderr.write(`Rinivo API answered with database=${body.database}; refusing to start the Supabase web preview.\n`);
       break;
     }
   } catch {
@@ -81,6 +85,6 @@ if (!ready || api.exitCode !== null) {
   process.stderr.write('Supabase API did not become ready; the web server was not started.\n');
   stop(1);
 } else if (!stopping) {
-  const webEnv = { ...process.env, MARKETHUB_API_PROXY_TARGET: apiUrl };
+  const webEnv = { ...process.env, RINIVO_API_PROXY_TARGET: apiUrl };
   start(['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(webPort), '--strictPort'], webEnv);
 }

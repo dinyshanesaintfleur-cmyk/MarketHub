@@ -4,7 +4,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const sourcePath = path.resolve(process.env.DATABASE_PATH || path.join(root, 'data', 'markethub.sqlite'));
+const legacySourcePath = path.join(root, 'data', 'markethub.sqlite');
+const sourcePath = path.resolve(process.env.DATABASE_PATH || (fs.existsSync(legacySourcePath) ? legacySourcePath : path.join(root, 'data', 'rinivo.sqlite')));
 const tables = [
   { name: 'users', columns: ['id', 'email', 'display_name', 'password_hash', 'country', 'account_type', 'discoverable', 'show_country', 'message_permission', 'created_at', 'is_demo'] },
   { name: 'products', columns: ['id', 'seller_id', 'title', 'category', 'price', 'currency', 'city', 'country', 'description', 'image_url', 'created_at', 'is_demo'] },
@@ -39,11 +40,11 @@ try {
   const targetTables = [...tables.map((table) => table.name), 'sessions'];
   const emptyChecks = targetTables.map((name) => `(SELECT count(*) FROM public."${name}") <> 0`).join('\n      OR ');
   const statements = [
-    '-- Import généré depuis la base SQLite Markethub; garde ce contenu privé.',
-    '-- Destination: exécuter uniquement dans le projet Supabase MarketHub correct.',
+    '-- Import généré depuis la base SQLite Rinivo; garde ce contenu privé.',
+    '-- Destination: exécuter uniquement dans le projet Supabase Rinivo correct.',
     '-- Les sessions ne sont pas copiées: les utilisateurs devront se reconnecter.',
     'BEGIN;',
-    `DO $markethub_guard$\nBEGIN\n  IF ${emptyChecks} THEN\n    RAISE EXCEPTION 'Import annulé: au moins une table cible contient déjà des lignes.';\n  END IF;\nEND\n$markethub_guard$;`,
+    `DO $rinivo_guard$\nBEGIN\n  IF ${emptyChecks} THEN\n    RAISE EXCEPTION 'Import annulé: au moins une table cible contient déjà des lignes.';\n  END IF;\nEND\n$rinivo_guard$;`,
   ];
 
   for (const table of tables) {

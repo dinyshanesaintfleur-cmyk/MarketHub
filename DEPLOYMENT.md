@@ -1,37 +1,70 @@
-# Déploiement MarketHub (web + API)
+# Déploiement de Rinivo sans Render
 
-Le serveur Express sert aussi le build Vite quand `NODE_ENV=production`. L’image Docker construit donc une seule application web/API, avec des appels web en URL relative et un seul domaine HTTPS. Le navigateur et l’API utilisent le même service.
+## Compte et projet Supabase confirmés
 
-## Préparer le service
+Le compte ouvert dans le tableau de bord est l’organisation `dinyshanesaintfleur-cmyk`. Le projet sélectionné est **Rinivo**, référence `rmmpadzgkuizshobvshl`, branche `main`. La configuration `.env` locale vise cette même référence.
 
-**État vérifié le 4 décembre 2026 :** le projet Supabase MarketHub `rmmpadzgkuizshobvshl` contient 11 tables, toutes protégées par RLS. Le rôle privé `markethub_runtime` a accès aux opérations nécessaires sur ces 11 tables seulement; les rôles publics n’ont pas accès aux utilisateurs. Le rôle n’est ni superutilisateur, ni `BYPASSRLS`, ni `CREATEROLE`. Sa connexion TLS aux 11 tables a été vérifiée. La migration `20261204162529_add_user_presence` ajoute `users.last_seen_at` et a été appliquée/enregistrée; la présence est exposée uniquement aux membres des conversations. L’URI se trouve uniquement dans le `.env` local ignoré par Git; ne pas l’afficher, le mettre dans le code, ni le commettre.
+Le contrôle en lecture seule du 4 décembre 2026 a confirmé sur ce projet : 11 tables Rinivo, RLS activé sur toutes, aucun accès en lecture aux tables privées pour `anon` ou `authenticated`, rôle serveur `markethub_runtime` à privilèges restreints, ainsi que les quatre migrations versionnées. Données présentes : 13 utilisateurs, 6 produits, 6 publications, 4 stories, 2 conversations, 2 messages, 6 commentaires et 8 réactions. La base et les migrations sont donc déjà transférées dans le compte Diny Shane; ne rejoue pas le SQL initial ni le patch existant.
 
-**Le serveur public n’est pas encore déployé.** Le dépôt privé `github.com/louissaint007/Markethub` est relié à `origin`, et `main` contient le code de présence, la gestion des coupures PostgreSQL et le Blueprint Render. Les contrôles locaux courants passent : 39/39 parcours API sur SQLite isolé, 18/18 contrôles de configuration de production, QA Supabase en lecture seule sur 11 tables, QA des trois langues, build web, sync Capacitor, compilation Android debug et audit des dépendances de production sans vulnérabilité. Render n’a pas encore obtenu l’autorisation GitHub : sa vérification d’identité bloque l’accès, donc aucun service ni domaine HTTPS public n’existe. Aucun jeton Render ni CLI Render n’est configuré localement. Le `.env`, les clés, bases locales, builds et captures Playwright sont exclus de Git. Le Blueprint dans `render.yaml` choisit Virginia, le plan [`1c-2g`](https://render.com/docs/compute-plans) (1 CPU/2 Go) et un disque de médias de 5 Go. Selon les [tarifs Render](https://render.com/pricing) vérifiés le 4 décembre 2026, le service coûte 25 USD/mois, plus 0,25 USD/Go/mois pour le disque, soit environ 26,25 USD/mois avant trafic excédentaire, taxes ou autres services. Aucun service payant n’a été créé.
+## Render
 
-1. Terminer la vérification d’identité GitHub dans le navigateur pour autoriser Render à lire le dépôt privé. Ne jamais publier `.env`, la clé Android ou le contenu de `.appforge`; `.gitignore` et `.dockerignore` les excluent.
-2. Dans Render, utiliser « New > Blueprint » sur le dépôt et laisser Render lire `render.yaml`. Le service choisi nécessite un plan payant; vérifier le montant affiché avant de confirmer sa création.
-3. Le Blueprint reprend automatiquement `RENDER_EXTERNAL_URL` comme `PUBLIC_APP_URL` après attribution du domaine HTTPS; le serveur autorise cette seule origine exacte en plus de `capacitor://localhost`. Si un domaine personnalisé est ajouté, l’inclure aussi dans `APP_ORIGINS` et mettre à jour `PUBLIC_APP_URL` dans Render.
-4. Configurer ces secrets dans Render, jamais dans le dépôt Git ni dans le bundle web :
-   - `MARKETHUB_RUNTIME_DATABASE_URL` : valeur du `.env` local, contenant le compte runtime du projet `rmmpadzgkuizshobvshl`. Ne pas utiliser le rôle admin `postgres`.
-   - `MARKETHUB_SUPABASE_PROJECT_REF` : valeur exacte `rmmpadzgkuizshobvshl`; l’API refuse maintenant une URL qui cible un autre projet.
-   - `MESSAGE_ENCRYPTION_KEY` : la même clé de 32 octets encodée en Base64 utilisée pour chiffrer les messages déjà stockés; ne pas la remplacer après le lancement.
-   - `APP_ORIGINS` : le Blueprint inclut `capacitor://localhost`; ajouter toute origine de domaine personnalisé ici.
-   - `PUBLIC_APP_URL` : le Blueprint la lie à l’URL HTTPS attribuée par Render.
-   - `RESEND_API_KEY` et `RESEND_FROM_EMAIL` : expéditeur vérifié nécessaires à la récupération de compte.
-   - `PG_POOL_MAX` : optionnel; valeur par défaut 10.
-5. Configurer un expéditeur vérifié dans Resend. Garder `NODE_ENV=production`, `HOST=0.0.0.0` et `TRUST_PROXY=1`. Render fournit le HTTPS et transmet les requêtes HTTPS au service.
-6. Le Blueprint monte le disque sur `/app/data/uploads`, chemin défini par `MARKETHUB_UPLOAD_DIR`. Utiliser une seule instance avec ce disque. Pour plusieurs instances ou une meilleure durabilité, déplacer les médias vers Supabase Storage avant d’augmenter le nombre d’instances.
-7. Vérifier `https://<domaine>/api/health`; le résultat doit être HTTP 200 avec `database` égal à `postgres`. Ouvrir ensuite le domaine et vérifier inscription, connexion, recherche, annonce, commentaire, conversation et récupération de mot de passe.
+Render est retiré du projet à la demande de l’utilisateur. Le dépôt ne contient plus `render.yaml`; aucun service Render n’a été créé dans le parcours de déploiement suivi ici, donc il n’y a pas de service Rinivo à supprimer. L’API publique n’est pas hébergée sur Render.
 
-## Android
+## Ce qui reste à transférer/déployer
 
-Après que le domaine HTTPS du service fonctionne, construire la version Android en définissant temporairement `VITE_API_BASE_URL` à cette même origine HTTPS, puis exécuter `npm run cap:sync` et compiler le bundle signé avec le JDK 21 et la clé de signature conservée localement. La valeur de cette variable est intégrée à l’application Android; elle ne doit jamais contenir `DATABASE_URL` ni une clé Supabase secrète.
+Supabase héberge la base, les migrations et peut héberger Storage et Edge Functions. Il n’exécute pas directement le serveur Express actuel ni le site Vite. Le frontend web et le backend API ne sont pas encore publiés.
 
-## Limites avant ouverture publique
-- Le backend doit utiliser uniquement le projet `rmmpadzgkuizshobvshl`. Ne pas utiliser le projet homonyme `oxjahmswflurmkzfqyfl`.
-- Les fichiers médias restent sur le disque persistant jusqu’à leur migration Storage; ne pas lancer plusieurs instances sans cette migration.
-- Le point de santé confirme la disponibilité de la base, mais ne remplace pas les essais avec deux comptes distincts et les contrôles de permissions/messages.
-- La présence dépend d’un signal authentifié toutes les 30 secondes; après 90 secondes sans signal, l’utilisateur apparaît hors ligne et sa dernière activité est affichée dans ses conversations.
-- Au dernier contrôle local, `RESEND_API_KEY`, `RESEND_FROM_EMAIL` et `VITE_API_BASE_URL` sont absents ou vides. Il faudra configurer l’expéditeur vérifié avant d’activer la récupération de compte en production, puis renseigner l’URL HTTPS de l’API et recompiler Android.
-- Prévoir des sauvegardes PostgreSQL et surveiller les journaux, limites de taille, quotas et erreurs avant d’inviter des utilisateurs externes.
-- Aucun essai de charge représentatif ni test de restauration de sauvegarde n’a été fait; ne pas annoncer de capacité de plusieurs millions d’utilisateurs sans les mesurer sur l’hébergement choisi.
+Les médias n’ont pas été déplacés vers Supabase Storage. Le contrôle de la base trouve 3 publications référençant `/uploads/...`; les fichiers sous `data/` contiennent 10 médias (environ 3,98 Mo). Les autres images ont des URL externes. Aucun bucket Storage Rinivo n’existe actuellement. Ne configure pas l’écriture anonyme dans Storage; l’upload de production doit passer par un serveur/fonction authentifié.
+
+Pour publier sans Render, il reste à héberger le frontend statique ailleurs, porter les routes Express vers Supabase Edge Functions ou un autre hébergeur HTTPS, déplacer les médias avec des accès d’écriture protégés, puis mettre à jour l’URL API et reconstruire Android.
+
+## Préparation d’un serveur Docker HTTPS
+
+Un premier paquet de déploiement est maintenant présent dans `compose.production.yaml` et `deploy/Caddyfile`. Il sert le site et l’API depuis le même domaine, laisse Caddy gérer HTTPS, ne publie pas le port interne de l’API et conserve les téléversements dans un volume Docker lors des remplacements de conteneur. Les trois secrets serveur sont lus depuis des fichiers Docker Secrets; les fichiers locaux `secrets/`, `.env.production` et `.caddy.env` sont exclus de Git et du contexte Docker.
+
+Avant de lancer ce paquet, il faudra un hôte Linux avec Docker Compose, un nom de domaine que tu contrôles, un enregistrement DNS dirigé vers l’hôte et les ports 80/443 accessibles. Préparer `.env.production` depuis `.env.production.example`, `.caddy.env` depuis `.caddy.env.example`, puis ces fichiers secrets dans `secrets/` : `RINIVO_RUNTIME_DATABASE_URL`, `MESSAGE_ENCRYPTION_KEY` (32 octets encodés en Base64) et `RESEND_API_KEY`. Le compte d’envoi Resend doit être vérifié et le fichier `.env.production` doit contenir le domaine réel et la référence Rinivo confirmée.
+
+Depuis le dossier du projet sur l’hôte, la commande prévue est `docker compose -f compose.production.yaml up --build -d`; vérifier ensuite `docker compose -f compose.production.yaml ps` et les journaux de démarrage. Le conteneur démarre uniquement si les secrets, l’URL publique, le domaine HTTPS et la connexion au projet Supabase sont valides. **Ce paquet n’a pas encore été validé par Docker ni déployé : Docker n’est pas installé dans l’environnement local et aucun hôte ni domaine n’est connecté.**
+
+Après publication, définir `VITE_API_BASE_URL` à `https://<domaine-public>` avant `npm run cap:sync`, puis reconstruire et installer l’APK. Le volume Docker protège les médias contre un simple remplacement de conteneur, mais pas contre la perte de la VM. Une sauvegarde chiffrée hors site et le transfert vers un stockage d’objets restent indispensables avant la bêta publique. Ce serveur unique est une étape de bêta fermée, pas une architecture certifiée pour 10 millions d’utilisateurs. [Secrets Compose Docker](https://docs.docker.com/compose/how-tos/use-secrets) · [Configuration Compose en production](https://docs.docker.com/compose/how-tos/production/) · [Image officielle Caddy](https://hub.docker.com/_/caddy/).
+
+## Sauvegarde chiffrée indépendante
+
+Les scripts `scripts/backup-supabase.mjs` et `scripts/restore-supabase-backup.mjs` produisent et restaurent une archive PostgreSQL chiffrée AES-256-GCM. Le contrôle local utilise uniquement des données fictives. Aucun export de la base réelle n’a été lancé ni copié vers un stockage externe.
+
+Pour créer une sauvegarde, installer les outils clients PostgreSQL (`pg_dump` et `pg_restore`) sur une machine privée, puis configurer `RINIVO_BACKUP_DATABASE_URL` (ou `RINIVO_BACKUP_DATABASE_URL_FILE`), `RINIVO_BACKUP_ENCRYPTION_KEY_FILE` et `RINIVO_SUPABASE_PROJECT_REF` dans son environnement privé. La clé doit être une clé aléatoire de 32 octets codée en Base64 et conservée séparément de l’archive. Lancer `npm run backup:supabase`; l’archive `.rbackup` apparaît dans `backups/`, un dossier exclu de Git. Copier ensuite cette archive chiffrée vers un stockage indépendant et tester régulièrement sa restauration dans une base de test vide après application des migrations.
+
+Pour restaurer, définir `RINIVO_RESTORE_DATABASE_URL` (ou `RINIVO_RESTORE_DATABASE_URL_FILE`), `RINIVO_BACKUP_ENCRYPTION_KEY_FILE`, `RINIVO_RESTORE_PROJECT_REF`, `RINIVO_RESTORE_CONFIRM_PROJECT_REF` et `RINIVO_RESTORE_SOURCE_REF`, puis lancer `npm run restore:supabase -- "chemin\vers\archive.rbackup"`. Les références doivent être confirmées explicitement; la restauration échoue si l’archive ne s’authentifie pas, si sa source n’est pas confirmée ou si le projet de destination ne correspond pas à la confirmation. Elle est prévue pour une base de test vide dont le schéma a déjà été migré. Ne jamais valider cette procédure en écrasant la base Rinivo de production.
+
+Cette procédure n’est pas encore une sauvegarde opérationnelle : `pg_dump` et `pg_restore` ne sont pas installés dans l’environnement observé, aucune destination hors site n’est choisie, et aucun essai sur une vraie sauvegarde ni restauration de test n’a eu lieu. Le plan Supabase Free affiché dans le tableau de bord n’inclut pas les sauvegardes automatiques quotidiennes.
+
+## Sécurité et archive
+
+Le code React/Vite, Express, scripts, Android et iOS reste dans le dépôt privé et l’archive source. Le `.env`, la base locale, médias et secrets sont exclus de l’archive. Ne colle jamais une URL PostgreSQL avec mot de passe, une clé `service_role`, un jeton ou `MESSAGE_ENCRYPTION_KEY` dans SQL Editor, React, APK, GitHub ou le chat.
+
+## Vérifications observées
+
+Vérifications effectuées le 5 décembre 2026 :
+
+- `npm run qa:supabase:readonly` : réussi sur `rmmpadzgkuizshobvshl`; certificat TLS vérifié, 11 tables avec RLS, aucun accès de lecture des tables privées pour les rôles publics, rôle `markethub_runtime` sans privilèges d’administration ni contournement RLS, et données applicatives présentes.
+- `npm run qa:production-config` : 20/20 contrôles réussis.
+- `npm run qa:core` : 39/39 parcours backend réussis sur une SQLite temporaire isolée. Ce résultat valide des règles applicatives, pas la capacité de la base Supabase en charge.
+- `npm run build` : compilation web réussie.
+
+Ces vérifications ne démontrent ni hébergement HTTPS public, ni test complet sur téléphone avec la base Supabase, ni test de charge. Le tableau de bord affiche le plan **Free**, qui n’inclut pas les sauvegardes automatiques du projet. La publication publique reste bloquée tant qu’une cible d’hébergement n’est pas configurée, qu’une stratégie de sauvegarde indépendante et vérifiable est en place, que les médias ne sont pas persistés dans un stockage adapté et que les réglages de récupération de mot de passe n’utilisent pas un domaine d’envoi vérifié. Aucun changement de forfait n’a été fait.
+
+## Récupération du compte par e-mail
+
+Le parcours actuel envoie un **lien sécurisé à usage unique de 30 minutes**, pas un code numérique. Le code serveur utilise Resend, mais l’environnement local présent ne contient pas de configuration d’envoi (`RESEND_API_KEY`, `RESEND_FROM_EMAIL`) ni d’URL publique (`PUBLIC_APP_URL`). En développement, l’API n’envoie donc aucun courriel et fournit un lien local seulement si l’adresse correspond à un compte de cette base. L’application affiche maintenant un avis explicite au lieu de laisser entendre qu’un e-mail a été envoyé.
+
+Pour envoyer réellement le lien dans Gmail, il faut une clé Resend et une adresse expéditrice sur un domaine vérifié, configurées uniquement dans le gestionnaire de secrets du serveur HTTPS, avec l’URL publique HTTPS de Rinivo. Aucun envoi Gmail réel n’a pu être testé dans cette session.
+
+## API d’inscription et de connexion
+
+Contrôle local du 5 décembre 2026 : `/api/health` répond sur `127.0.0.1:4174` avec `database=sqlite`; aucun site web local n’écoute sur le port Vite 4175. `VITE_API_BASE_URL` est vide dans l’environnement de build. Les appels d’inscription ont donc besoin soit du serveur Express local démarré pour le web de développement, soit d’une API HTTPS publique et d’un `VITE_API_BASE_URL` renseigné avant la compilation Android. L’accès Internet du téléphone ne peut pas remplacer ce serveur applicatif. Le message d’erreur de l’application indique désormais que l’API est injoignable ou que l’adresse manque, au lieu de conclure que le téléphone n’a pas Internet.
+
+## Hébergement envisagé pour une bêta
+
+Render reste exclu. Une VM OCI Always Free est un candidat pour exécuter le Dockerfile actuel et fournir une API HTTPS stable : Oracle publie une allocation gratuite de calcul Ampere A1 équivalente à 2 OCPU et 12 Go de mémoire par mois, sous réserve de la région d’origine et de la capacité disponible ([quotas Always Free Oracle](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)). Cette offre ne garantit pas la disponibilité dans chaque région et ne constitue pas une architecture pour 10 millions d’utilisateurs. Aucun compte OCI ni serveur n’est connecté ou créé à ce stade.
+
+Cloudflare Pages peut servir gratuitement le frontend statique; ses fonctions gratuites sont limitées à 100 000 requêtes par jour et 10 ms de CPU par requête ([limites Workers](https://developers.cloudflare.com/workers/platform/limits/)). Ce n’est pas un remplacement direct du serveur Express existant. Il faudrait soit l’associer à une API hébergée ailleurs, soit porter et retester le backend.

@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const tempRoot = path.resolve(os.tmpdir());
-const tempDir = await mkdtemp(path.join(tempRoot, 'markethub-qa-'));
+const tempDir = await mkdtemp(path.join(tempRoot, 'rinivo-qa-'));
 const databasePath = path.join(tempDir, 'qa.sqlite');
 const uploadPath = path.join(tempDir, 'uploads');
 const qaImageDataUrl = `data:image/png;base64,${readFileSync(path.join(projectRoot, 'scripts', 'fixtures', 'qa-image.png')).toString('base64')}`;
@@ -42,9 +42,9 @@ const child = spawn(process.execPath, [serverFile], {
     PORT: String(port),
     APP_ORIGINS: origin,
     DATABASE_URL: '',
-    MARKETHUB_RUNTIME_DATABASE_URL: '',
+    RINIVO_RUNTIME_DATABASE_URL: '',
     DATABASE_PATH: databasePath,
-    MARKETHUB_UPLOAD_DIR: uploadPath,
+    RINIVO_UPLOAD_DIR: uploadPath,
     MESSAGE_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
     RESEND_API_KEY: '',
     RESEND_FROM_EMAIL: '',
@@ -76,10 +76,10 @@ async function waitForServer() {
   throw new Error(`API readiness timed out. ${serverOutput}`);
 }
 
-async function request(account, route, { method = 'GET', body, marked = true, requestOrigin = origin } = {}) {
+async function request(account, route, { method = 'GET', body, marked = true, legacyMarked = false, requestOrigin = origin } = {}) {
   const headers = new Headers({ Origin: requestOrigin });
   if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
-    if (marked) headers.set('X-Markethub-Request', '1');
+    if (marked) headers.set(legacyMarked ? 'X-Markethub-Request' : 'X-Rinivo-Request', '1');
     headers.set('Content-Type', 'application/json');
   }
   if (account?.cookie) headers.set('Cookie', account.cookie);
@@ -100,7 +100,7 @@ async function request(account, route, { method = 'GET', body, marked = true, re
 async function register(accountType, displayName) {
   const account = { cookie: '' };
   const email = `qa-${randomUUID()}@example.test`;
-  const password = 'MarketHub-QA-2026!';
+  const password = 'Rinivo-QA-2026!';
   const result = await request(account, '/api/register', {
     method: 'POST',
     body: { email, password, displayName, country: 'Haiti', accountType },
@@ -118,14 +118,19 @@ try {
 
   const unmarkedWrite = await request(null, '/api/register', {
     method: 'POST', marked: false,
-    body: { email: 'csrf@example.test', password: 'MarketHub-QA-2026!', displayName: 'CSRF Test', country: 'Haiti', accountType: 'buyer' },
+    body: { email: 'csrf@example.test', password: 'Rinivo-QA-2026!', displayName: 'CSRF Test', country: 'Haiti', accountType: 'buyer' },
   });
   const foreignOriginWrite = await request(null, '/api/register', {
     method: 'POST', requestOrigin: 'https://attacker.invalid',
-    body: { email: 'origin@example.test', password: 'MarketHub-QA-2026!', displayName: 'Origin Test', country: 'Haiti', accountType: 'buyer' },
+    body: { email: 'origin@example.test', password: 'Rinivo-QA-2026!', displayName: 'Origin Test', country: 'Haiti', accountType: 'buyer' },
   });
   check('unmarked mutation requests are rejected', unmarkedWrite.status === 403, String(unmarkedWrite.status));
   check('foreign browser origins are rejected', foreignOriginWrite.status === 403, String(foreignOriginWrite.status));
+  const legacyHeaderWrite = await request(null, '/api/register', {
+    method: 'POST', legacyMarked: true,
+    body: { email: 'legacy-header@example.test', password: 'Rinivo-QA-2026!', displayName: 'Compatibility Test', country: 'Haiti', accountType: 'buyer' },
+  });
+  check('previous API request header remains accepted during migration', legacyHeaderWrite.status === 201, String(legacyHeaderWrite.status));
 
   const buyer = await register('buyer', 'QA Buyer');
   const seller = await register('seller', 'QA Seller');
@@ -145,11 +150,11 @@ try {
 
   const listing = await request(seller, '/api/products', {
     method: 'POST',
-    body: { title: 'QA MarketHub Item', category: 'QA', price: 12.5, currency: 'USD', city: 'Port-au-Prince', country: 'Haiti', description: 'Isolated flow test' },
+    body: { title: 'QA Rinivo Item', category: 'QA', price: 12.5, currency: 'USD', city: 'Port-au-Prince', country: 'Haiti', description: 'Isolated flow test' },
   });
-  check('seller publishes listing', listing.status === 201 && listing.data.product?.title === 'QA MarketHub Item', String(listing.status));
+  check('seller publishes listing', listing.status === 201 && listing.data.product?.title === 'QA Rinivo Item', String(listing.status));
 
-  const search = await request(buyer, `/api/search?q=${encodeURIComponent('QA MarketHub Item')}`);
+  const search = await request(buyer, `/api/search?q=${encodeURIComponent('QA Rinivo Item')}`);
   check('product search finds the listing', search.status === 200 && search.data.products?.some((product) => product.id === listing.data.product.id));
 
   const followed = await request(buyer, `/api/follows/${seller.user.id}`, { method: 'POST', body: {} });
@@ -190,6 +195,13 @@ try {
   const servedVideo = await fetch(new URL(videoPost.data.post.image, origin), { signal: AbortSignal.timeout(8000) });
   const servedVideoBytes = await servedVideo.arrayBuffer();
   check('published video is served from isolated upload storage', servedVideo.status === 200 && servedVideo.headers.get('content-type')?.includes('video/mp4') && servedVideoBytes.byteLength > 0, String(servedVideo.status));
+  const anonymousDeleteVideo = await request(null, `/api/posts/${videoPost.data.post.id}`, { method: 'DELETE' });
+  const foreignDeleteVideo = await request(buyer, `/api/posts/${videoPost.data.post.id}`, { method: 'DELETE' });
+  check('anonymous and other accounts cannot delete a video post', anonymousDeleteVideo.status === 401 && foreignDeleteVideo.status === 404, `${anonymousDeleteVideo.status}/${foreignDeleteVideo.status}`);
+  const deletedVideo = await request(seller, `/api/posts/${videoPost.data.post.id}`, { method: 'DELETE' });
+  const deletedVideoFeed = await request(buyer, '/api/feed');
+  const deletedVideoFile = await fetch(new URL(videoPost.data.post.image, origin), { signal: AbortSignal.timeout(8000) });
+  check('owner can delete their video post and uploaded file', deletedVideo.status === 200 && !deletedVideoFeed.data.posts?.some((item) => item.id === videoPost.data.post.id) && deletedVideoFile.status === 404, `${deletedVideo.status}/${deletedVideoFile.status}`);
   const tooLongVideo = await request(seller, '/api/posts', {
     method: 'POST', body: { caption: 'QA 121-second MP4', videoDataUrl: tooLongVideoDataUrl },
   });
@@ -217,12 +229,18 @@ try {
   check('message is readable by the other participant', sent.status === 201 && receivedBySeller.data.messages?.some((item) => item.text === secretText));
   check('non-participant cannot read conversation', deniedToOutsider.status === 404, String(deniedToOutsider.status));
   check('non-participant cannot send to conversation', deniedWriteToOutsider.status === 404, String(deniedWriteToOutsider.status));
+  const receiverDelete = await request(seller, `/api/conversations/${conversationId}/messages/${sent.data.message.id}`, { method: 'DELETE' });
+  const outsiderDelete = await request(outsider, `/api/conversations/${conversationId}/messages/${sent.data.message.id}`, { method: 'DELETE' });
+  check('only the original sender can delete a private message', receiverDelete.status === 404 && outsiderDelete.status === 404, `${receiverDelete.status}/${outsiderDelete.status}`);
 
   database = new DatabaseSync(databasePath);
   const stored = database.prepare('SELECT ciphertext FROM messages WHERE conversation_id=?').get(conversationId);
   check('message is encrypted at rest', Boolean(stored?.ciphertext) && !stored.ciphertext.includes(secretText));
   database.close();
   database = null;
+  const senderDelete = await request(buyer, `/api/conversations/${conversationId}/messages/${sent.data.message.id}`, { method: 'DELETE' });
+  const messagesAfterDelete = await request(seller, `/api/conversations/${conversationId}/messages`);
+  check('sender can delete their encrypted message for both participants', senderDelete.status === 200 && !messagesAfterDelete.data.messages?.some((item) => item.id === sent.data.message.id), String(senderDelete.status));
 
   const roleChanged = await request(buyer, '/api/account/type', { method: 'POST', body: { accountType: 'seller' } });
   const changedSession = await request(buyer, '/api/session');
@@ -247,14 +265,19 @@ try {
     && sellerMessageReceived.data.messages?.some((item) => item.text === 'Seller-to-seller purchase inquiry'));
 
   const recovery = await request(null, '/api/forgot-password', { method: 'POST', body: { email: buyer.email } });
+  const unknownRecovery = await request(null, '/api/forgot-password', { method: 'POST', body: { email: 'missing-account@example.test' } });
   const resetUrl = recovery.data.resetUrl ? new URL(recovery.data.resetUrl) : null;
   const token = resetUrl?.searchParams.get('resetToken');
-  check('password recovery creates a one-time test link', recovery.status === 202 && Boolean(token));
-  const changedPassword = await request(null, '/api/reset-password', { method: 'POST', body: { token, password: 'MarketHub-QA-New-2026!' } });
+  check('password recovery explains email is disabled in development and creates a one-time link', recovery.status === 202
+    && recovery.data.message === 'Cette version de test n’envoie pas de courriel. Si l’adresse correspond à un compte ici, ouvre le lien de récupération ci-dessous.'
+    && Boolean(token));
+  check('unknown recovery address gets the same notice without a reset link', unknownRecovery.status === 202
+    && unknownRecovery.data.message === recovery.data.message && !unknownRecovery.data.resetUrl);
+  const changedPassword = await request(null, '/api/reset-password', { method: 'POST', body: { token, password: 'Rinivo-QA-New-2026!' } });
   const oldSession = await request(buyer, '/api/session');
   const oldLogin = await request(null, '/api/login', { method: 'POST', body: { email: buyer.email, password: buyer.password } });
   const newLoginAccount = { cookie: '' };
-  const newLogin = await request(newLoginAccount, '/api/login', { method: 'POST', body: { email: buyer.email, password: 'MarketHub-QA-New-2026!' } });
+  const newLogin = await request(newLoginAccount, '/api/login', { method: 'POST', body: { email: buyer.email, password: 'Rinivo-QA-New-2026!' } });
   check('password reset invalidates sessions and enables new password', changedPassword.status === 200 && oldSession.data.user === null && oldLogin.status === 401 && newLogin.status === 200);
 
   const logout = await request(newLoginAccount, '/api/logout', { method: 'POST', body: {} });

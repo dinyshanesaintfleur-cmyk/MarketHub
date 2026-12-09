@@ -1,0 +1,8 @@
+.env
+.env.*
+!.env.example
+data/
+android/
+ios/
+certs/
+*.log

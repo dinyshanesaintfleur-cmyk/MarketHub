@@ -4,12 +4,12 @@ import path from 'node:path';
 import { Pool } from 'pg';
 import { assertSupabaseProjectRef } from './supabase-project-ref.mjs';
 
-const projectRef = 'rmmpadzgkuizshobvshl';
+const projectRef = process.env.RINIVO_SUPABASE_PROJECT_REF;
 const version = '20261204134542';
 const name = 'markethub_runtime_access';
 const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl || process.env.MARKETHUB_SUPABASE_PROJECT_REF !== projectRef) {
-  throw new Error('The private audit connection must target the MarketHub production project.');
+if (!databaseUrl || !/^[a-z0-9]{20}$/.test(projectRef || '')) {
+  throw new Error('The private audit connection must target the Rinivo production project.');
 }
 assertSupabaseProjectRef(databaseUrl, projectRef);
 

@@ -1,7 +1,5 @@
 import { assertSupabaseProjectRef } from './supabase-project-ref.js';
 
-export const MARKETHUB_SUPABASE_PROJECT_REF = 'rmmpadzgkuizshobvshl';
-
 function parsePublicHttpsOrigin(value, name) {
   let url;
   try {
@@ -16,16 +14,17 @@ function parsePublicHttpsOrigin(value, name) {
 }
 
 export function assertProductionConfig(env, databaseUrl, port = Number(env.PORT || 4174)) {
-  if (!env.MARKETHUB_RUNTIME_DATABASE_URL) {
-    throw new Error('MARKETHUB_RUNTIME_DATABASE_URL must be configured in production; refusing to use a general admin database credential.');
+  if (!env.RINIVO_RUNTIME_DATABASE_URL) {
+    throw new Error('RINIVO_RUNTIME_DATABASE_URL must be configured in production; refusing to use a general admin database credential.');
   }
-  if (databaseUrl !== env.MARKETHUB_RUNTIME_DATABASE_URL) {
-    throw new Error('Production database connection must use MARKETHUB_RUNTIME_DATABASE_URL.');
+  if (databaseUrl !== env.RINIVO_RUNTIME_DATABASE_URL) {
+    throw new Error('Production database connection must use RINIVO_RUNTIME_DATABASE_URL.');
   }
-  if (env.MARKETHUB_SUPABASE_PROJECT_REF !== MARKETHUB_SUPABASE_PROJECT_REF) {
-    throw new Error(`MARKETHUB_SUPABASE_PROJECT_REF must equal ${MARKETHUB_SUPABASE_PROJECT_REF}.`);
+  const projectRef = String(env.RINIVO_SUPABASE_PROJECT_REF || '').trim().toLowerCase();
+  if (!/^[a-z0-9]{20}$/.test(projectRef)) {
+    throw new Error('RINIVO_SUPABASE_PROJECT_REF must be a 20-character Supabase project reference.');
   }
-  assertSupabaseProjectRef(databaseUrl, MARKETHUB_SUPABASE_PROJECT_REF);
+  assertSupabaseProjectRef(databaseUrl, projectRef);
 
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error('PORT must be an integer between 1 and 65535.');
@@ -42,8 +41,10 @@ export function assertProductionConfig(env, databaseUrl, port = Number(env.PORT 
   for (const origin of origins) {
     if (origin !== 'capacitor://localhost') parsePublicHttpsOrigin(origin, 'APP_ORIGINS entry');
   }
-  if (!origins.includes('capacitor://localhost')) {
-    throw new Error('APP_ORIGINS must include capacitor://localhost for the Android and iOS apps.');
+  for (const nativeOrigin of ['capacitor://localhost', 'https://localhost']) {
+    if (!origins.includes(nativeOrigin)) {
+      throw new Error(`APP_ORIGINS must include ${nativeOrigin} for the Android and iOS apps.`);
+    }
   }
 
   if (!env.PUBLIC_APP_URL) throw new Error('PUBLIC_APP_URL must point to the public HTTPS website in production.');
@@ -53,5 +54,5 @@ export function assertProductionConfig(env, databaseUrl, port = Number(env.PORT 
     throw new Error('RESEND_API_KEY and RESEND_FROM_EMAIL are required for production password recovery.');
   }
 
-  return { projectRef: MARKETHUB_SUPABASE_PROJECT_REF, origins, publicOrigin };
+  return { projectRef, origins, publicOrigin };
 }

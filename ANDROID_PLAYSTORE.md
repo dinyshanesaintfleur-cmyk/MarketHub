@@ -1,17 +1,17 @@
-# Préparer Markethub pour Google Play
+# Préparer Rinivo pour Google Play
 
 ## État de compilation — 1 décembre 2026
 
 - Capacitor a compilé le site Vite et synchronisé les assets Android.
 - La cible Android est déjà `compileSdk 36` et `targetSdk 36`.
 - Gradle a généré un AAB release signé avec une clé d’envoi locale; `jarsigner` confirme que la signature est valide.
-- `VITE_API_BASE_URL` n’est pas renseignée dans `.env`. Le bundle doit être recompilé après le déploiement de l’API HTTPS Markethub, sinon l’application Play ne pourra pas contacter le serveur.
+- `VITE_API_BASE_URL` n’est pas renseignée dans `.env`. Le bundle doit être recompilé après le déploiement de l’API HTTPS Rinivo, sinon l’application Play ne pourra pas contacter le serveur.
 - La version Android est `1.0.6` (`versionCode 7`). Incrémenter le code de version à chaque mise à jour Play.
 - Le JDK 21 utilisé pour cette compilation est dans le dossier temporaire Windows; la compilation a laissé la configuration Java système inchangée.
 
 ## Signature locale
 
-Le projet est configuré pour signer `release` avec une clé d’envoi locale quand `android/keystore.properties` est présent. Cette propriété et le fichier `android/app/markethub-upload.jks` sont ignorés par Git. La clé a été créée localement; conserve ces deux fichiers ensemble dans une sauvegarde privée et protégée. Ne les envoie pas et ne les publie pas. Play App Signing permet ensuite à Google de gérer la clé qui signe les APK distribués.
+Le projet est configuré pour signer `release` avec une clé d’envoi locale quand `android/keystore.properties` est présent. Cette propriété et la clé d’envoi Android locale sont ignorés par Git. La clé a été créée localement; conserve ces deux fichiers ensemble dans une sauvegarde privée et protégée. Ne les envoie pas et ne les publie pas. Play App Signing permet ensuite à Google de gérer la clé qui signe les APK distribués.
 
 Après le déploiement de l’API, configure son URL HTTPS dans `VITE_API_BASE_URL` du `.env`, régénère le web et synchronise Android avec `npm run cap:sync`, puis construis le bundle signé :
 
@@ -25,7 +25,7 @@ Le résultat se trouve dans `android/app/build/outputs/bundle/release/app-releas
 
 ## Avant la première soumission
 
-1. Déployer une API Markethub stable en HTTPS, connectée à Supabase, puis définir `VITE_API_BASE_URL` et `APP_ORIGINS` avec les domaines de production exacts.
+1. Déployer une API Rinivo stable en HTTPS, connectée au projet Supabase Rinivo, puis définir `VITE_API_BASE_URL` et `APP_ORIGINS` avec les domaines de production exacts.
 2. Ajouter et publier une politique de confidentialité accessible par URL; renseigner la sécurité des données, la classification de contenu, la cible d’âge et les informations de la fiche Play.
 3. Créer l’application dans le compte Play Console du propriétaire, activer Play App Signing et envoyer le AAB signé dans une piste de test interne avant la production.
 4. Vérifier les parcours sur plusieurs comptes et appareils avant d’ouvrir la distribution.

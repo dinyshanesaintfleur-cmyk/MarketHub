@@ -15,7 +15,7 @@ export async function assertPostgresSchema(db) {
     SELECT 1 AS present FROM information_schema.columns
     WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'last_seen_at'
   `).get();
-  if (!presenceColumn) throw new Error('Supabase schema is missing public.users.last_seen_at; apply the Markethub user presence migration.');
+  if (!presenceColumn) throw new Error('Supabase schema is missing public.users.last_seen_at; apply the Rinivo user presence migration.');
   return true;
 }
 
