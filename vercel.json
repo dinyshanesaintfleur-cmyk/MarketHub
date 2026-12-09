@@ -1,0 +1,16 @@
+{
+  "rewrites": [
+    {
+      "source": "/api",
+      "destination": "https://rmmpadzgkuizshobvshl.supabase.co/functions/v1/rinivo-api/api"
+    },
+    {
+      "source": "/api/:path*",
+      "destination": "https://rmmpadzgkuizshobvshl.supabase.co/functions/v1/rinivo-api/api/:path*"
+    },
+    {
+      "source": "/:path*",
+      "destination": "/index.html"
+    }
+  ]
+}

@@ -10,6 +10,12 @@ Le contrôle en lecture seule du 4 décembre 2026 a confirmé sur ce projet : 11
 
 Render est retiré du projet à la demande de l’utilisateur. Le dépôt ne contient plus `render.yaml`; aucun service Render n’a été créé dans le parcours de déploiement suivi ici, donc il n’y a pas de service Rinivo à supprimer. L’API publique n’est pas hébergée sur Render.
 
+## Préparation Vercel du site web
+
+Le fichier `vercel.json` configure le routage du site Vite : les appels `/api/*` passent par l’Edge Function `rinivo-api` du projet Supabase Rinivo et les autres routes reviennent vers `index.html` pour l’application React. Le navigateur garde ainsi la même origine pour l’interface et l’API, ce qui évite un proxy CORS côté client.
+
+Cette configuration est prête localement mais le site n’est pas encore publié. Il faut connecter Vercel au dépôt GitHub Diny Shane, choisir la racine du projet, puis déployer. Après que Vercel ait attribué le domaine `*.vercel.app`, ajouter cette origine exacte à `APP_ORIGINS` dans les secrets Edge Functions de Supabase, puis vérifier `/api/health`, l’inscription, la connexion et le chargement du fil sur le domaine publié. Aucune URL `louissaint...chatgpt.site` ne doit être utilisée. La configuration Vercel n’envoie ni clé privée ni variable serveur dans le navigateur.
+
 ## Ce qui reste à transférer/déployer
 
 Supabase héberge la base, les migrations et peut héberger Storage et Edge Functions. Il n’exécute pas directement le serveur Express actuel ni le site Vite. Le frontend web et le backend API ne sont pas encore publiés.
