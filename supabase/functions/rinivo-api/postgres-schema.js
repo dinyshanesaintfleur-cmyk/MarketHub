@@ -3,6 +3,7 @@ export const REQUIRED_POSTGRES_TABLES = Object.freeze([
   "sessions",
   "password_reset_tokens",
   "products",
+  "orders",
   "follows",
   "conversations",
   "messages",
@@ -28,13 +29,19 @@ export async function assertPostgresSchema(db) {
       }.`,
     );
   }
-  const presenceColumn = await db.prepare(`
-    SELECT 1 AS present FROM information_schema.columns
-    WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'last_seen_at'
-  `).get();
-  if (!presenceColumn) {
+  const userColumns = await db.prepare(`
+    SELECT column_name FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'users' AND column_name = ANY(?::text[])
+  `).all(["last_seen_at", "theme"]);
+  const presentUserColumns = new Set(userColumns.map((row: Record<string, any>) => row.column_name));
+  if (!presentUserColumns.has("last_seen_at")) {
     throw new Error(
       "Supabase schema is missing public.users.last_seen_at; apply the Rinivo user presence migration.",
+    );
+  }
+  if (!presentUserColumns.has("theme")) {
+    throw new Error(
+      "Supabase schema is missing public.users.theme; apply the Rinivo account theme migration.",
     );
   }
   return true;

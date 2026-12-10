@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS public.users (
   discoverable SMALLINT NOT NULL DEFAULT 1 CHECK (discoverable IN (0, 1)),
   show_country SMALLINT NOT NULL DEFAULT 1 CHECK (show_country IN (0, 1)),
   message_permission TEXT NOT NULL DEFAULT 'everyone' CHECK (message_permission IN ('everyone', 'following', 'nobody')),
+  theme TEXT NOT NULL DEFAULT 'classic' CHECK (theme IN ('classic', 'blue')),
   created_at TEXT NOT NULL,
   is_demo SMALLINT NOT NULL DEFAULT 0
 );
@@ -57,6 +58,38 @@ CREATE TABLE IF NOT EXISTS public.products (
 );
 CREATE INDEX IF NOT EXISTS products_created_idx ON public.products (created_at DESC);
 CREATE INDEX IF NOT EXISTS products_country_idx ON public.products (country);
+
+CREATE TABLE IF NOT EXISTS public.orders (
+  id TEXT PRIMARY KEY,
+  order_code TEXT NOT NULL UNIQUE,
+  product_id TEXT REFERENCES public.products(id) ON DELETE SET NULL,
+  seller_id TEXT REFERENCES public.users(id) ON DELETE SET NULL,
+  buyer_id TEXT REFERENCES public.users(id) ON DELETE SET NULL,
+  seller_name TEXT NOT NULL,
+  product_title TEXT NOT NULL,
+  product_category TEXT NOT NULL,
+  unit_price DOUBLE PRECISION NOT NULL CHECK (unit_price > 0),
+  currency TEXT NOT NULL,
+  quantity INTEGER NOT NULL CHECK (quantity BETWEEN 1 AND 99),
+  subtotal DOUBLE PRECISION NOT NULL CHECK (subtotal >= 0),
+  buyer_name TEXT NOT NULL,
+  buyer_email TEXT NOT NULL DEFAULT '',
+  buyer_phone TEXT NOT NULL,
+  buyer_country TEXT NOT NULL,
+  buyer_city TEXT NOT NULL,
+  delivery_address TEXT NOT NULL DEFAULT '',
+  fulfillment_method TEXT NOT NULL CHECK (fulfillment_method IN ('pickup', 'delivery')),
+  buyer_note TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'confirmed', 'preparing', 'ready', 'completed', 'rejected', 'cancelled')),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  external_platform TEXT NOT NULL DEFAULT '',
+  external_order_id TEXT NOT NULL DEFAULT '',
+  integration_status TEXT NOT NULL DEFAULT 'not_connected' CHECK (integration_status IN ('not_connected', 'queued', 'synced', 'failed'))
+);
+CREATE INDEX IF NOT EXISTS orders_seller_created_idx ON public.orders (seller_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS orders_buyer_created_idx ON public.orders (buyer_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS orders_integration_status_idx ON public.orders (integration_status, created_at);
 
 CREATE TABLE IF NOT EXISTS public.follows (
   follower_id TEXT NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
@@ -126,6 +159,7 @@ ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.sessions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.password_reset_tokens ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.follows ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.conversations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.messages ENABLE ROW LEVEL SECURITY;
@@ -165,6 +199,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
   public.sessions,
   public.password_reset_tokens,
   public.products,
+  public.orders,
   public.follows,
   public.conversations,
   public.messages,
@@ -179,7 +214,7 @@ DECLARE
   v_table_name text;
 BEGIN
   FOREACH v_table_name IN ARRAY ARRAY[
-    'users', 'sessions', 'password_reset_tokens', 'products', 'follows',
+    'users', 'sessions', 'password_reset_tokens', 'products', 'orders', 'follows',
     'conversations', 'messages', 'posts', 'post_likes', 'post_comments', 'stories'
   ] LOOP
     EXECUTE format('DROP POLICY IF EXISTS markethub_runtime_access ON public.%I', v_table_name);

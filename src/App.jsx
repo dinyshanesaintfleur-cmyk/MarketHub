@@ -17,6 +17,8 @@ import {
   MapPin,
   MessageCircle,
   Menu,
+  Download,
+  ShoppingBag,
   Send,
   Search,
   Settings,
@@ -95,7 +97,8 @@ const sampleProducts = [
 const currencies = ['USD', 'HTG', 'EUR', 'CAD', 'DOP'];
 const favoritesKey = 'rinivo-favorites-v1';
 const legacyFavoritesKey = 'markethub-favorites-v1';
-const defaultPrivacySettings = { discoverable: true, showCountry: true, messagePermission: 'everyone' };
+const themeStorageKey = 'rinivo-theme-v1';
+const defaultPrivacySettings = { discoverable: true, showCountry: true, messagePermission: 'everyone', theme: 'classic' };
 const apiBase = (import.meta.env.DEV ? '' : import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
 const supabasePublishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || '';
 
@@ -151,7 +154,7 @@ function presenceLabel(lastSeenAt, language, t) {
   const timestamp = Date.parse(lastSeenAt || '');
   if (!Number.isFinite(timestamp)) return { online: false, label: t('Hors ligne') };
   const elapsed = Math.max(0, Date.now() - timestamp);
-  if (elapsed <= 90_000) return { online: true, label: t('En ligne') };
+  if (elapsed <= 150_000) return { online: true, label: t('En ligne') };
 
   const locale = language === 'zh' ? 'zh-CN' : language;
   const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style: 'short' });
@@ -165,6 +168,11 @@ function presenceLabel(lastSeenAt, language, t) {
 export default function App() {
   const { language, setLanguage, t } = useLanguage();
   const resetTokenFromUrl = new URLSearchParams(window.location.search).get('resetToken') || '';
+  const [theme, setTheme] = useState(() => {
+    try { return localStorage.getItem(themeStorageKey) === 'blue' ? 'blue' : 'classic'; }
+    catch { return 'classic'; }
+  });
+  const [themeSyncError, setThemeSyncError] = useState('');
   const [products, setProducts] = useState(sampleProducts);
   const [favorites, setFavorites] = useState(() => {
     try {
@@ -219,6 +227,16 @@ export default function App() {
   const [deletingMessageId, setDeletingMessageId] = useState('');
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [sellerProfile, setSellerProfile] = useState(null);
+  const [orderProduct, setOrderProduct] = useState(null);
+  const [orderQuantity, setOrderQuantity] = useState(1);
+  const [orderFulfillmentMethod, setOrderFulfillmentMethod] = useState('pickup');
+  const [orderBusy, setOrderBusy] = useState(false);
+  const [orderError, setOrderError] = useState('');
+  const [orderReceipt, setOrderReceipt] = useState(null);
+  const [ordersOpen, setOrdersOpen] = useState(false);
+  const [orders, setOrders] = useState([]);
+  const [ordersLoading, setOrdersLoading] = useState(false);
+  const [ordersError, setOrdersError] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const menuPanelRef = useRef(null);
   const menuToggleRef = useRef(null);
@@ -227,6 +245,11 @@ export default function App() {
   const [feedRefresh, setFeedRefresh] = useState(0);
   const [photoPreview, setPhotoPreview] = useState('');
   const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try { localStorage.setItem(themeStorageKey, theme); } catch { /* Keep the selected theme for this session. */ }
+  }, [theme]);
 
   useEffect(() => {
     if (!recoveryToken) return;
@@ -240,8 +263,11 @@ export default function App() {
     if (!user?.id) return undefined;
     let active = true;
     let sending = false;
+    let lastHeartbeatAt = 0;
     const heartbeat = () => {
-      if (!active || sending || document.visibilityState === 'hidden') return;
+      const now = Date.now();
+      if (!active || sending || document.visibilityState === 'hidden' || now - lastHeartbeatAt < 60_000) return;
+      lastHeartbeatAt = now;
       sending = true;
       api('/presence', { method: 'POST' }).catch(() => {}).finally(() => { sending = false; });
     };
@@ -249,7 +275,7 @@ export default function App() {
       if (document.visibilityState === 'visible') heartbeat();
     };
     heartbeat();
-    const timer = window.setInterval(heartbeat, 30_000);
+    const timer = window.setInterval(heartbeat, 60_000);
     document.addEventListener('visibilitychange', onVisibilityChange);
     window.addEventListener('focus', heartbeat);
     return () => {
@@ -267,6 +293,7 @@ export default function App() {
       setUser(session.user || null);
       setFollowing(session.following || []);
       setPrivacySettings(session.settings || defaultPrivacySettings);
+      if (session.user) setTheme(session.settings?.theme === 'blue' ? 'blue' : 'classic');
     }).catch(() => {
       if (active) setApiError('La session n’a pas pu être vérifiée. Réessaie en touchant ton profil.');
     });
@@ -372,6 +399,22 @@ export default function App() {
     setAuthOpen(true);
   }
 
+  async function updateTheme(nextTheme) {
+    if (!['classic', 'blue'].includes(nextTheme)) return;
+    const previousTheme = theme;
+    setThemeSyncError('');
+    setTheme(nextTheme);
+    if (!user) return;
+    try {
+      const result = await api('/settings/theme', { method: 'POST', body: { theme: nextTheme } });
+      setTheme(result.theme === 'blue' ? 'blue' : 'classic');
+      setPrivacySettings((current) => ({ ...current, theme: result.theme }));
+    } catch {
+      setTheme(previousTheme);
+      setThemeSyncError('Le thème n’a pas pu être synchronisé avec ton compte.');
+    }
+  }
+
   async function requireSignedInSession(intent) {
     if (user) return { user, following, settings: privacySettings };
     try {
@@ -380,6 +423,7 @@ export default function App() {
         setUser(session.user);
         setFollowing(session.following || []);
         setPrivacySettings(session.settings || defaultPrivacySettings);
+        setTheme(session.settings?.theme === 'blue' ? 'blue' : 'classic');
         return session;
       }
     } catch { /* Show sign-in below; do not confuse a session lookup failure with a new account. */ }
@@ -596,6 +640,8 @@ export default function App() {
       setUser(result.user);
       setFollowing(result.following || []);
       setPrivacySettings(result.settings || defaultPrivacySettings);
+      setTheme(result.settings?.theme === 'blue' ? 'blue' : 'classic');
+      setThemeSyncError('');
       setAuthOpen(false);
       setNotice(authMode === 'register' ? 'Ton compte Rinivo est prêt.' : 'Tu es connecté.');
       setAuthSuccess('');
@@ -624,7 +670,9 @@ export default function App() {
     setPrivacySettings(defaultPrivacySettings);
     setSettingsOpen(false);
     setMessagesOpen(false);
+    setOrdersOpen(false);
     setConversations([]);
+    setOrders([]);
     setActiveConversationId('');
     setMessages([]);
     setPendingIntent(null);
@@ -675,6 +723,104 @@ export default function App() {
       setNotice(error.message);
       window.setTimeout(() => setNotice(''), 4000);
     }
+  }
+
+  function openOrder(product) {
+    if (!product?.sellerId || product.isDemo || product.sellerId === user?.id) return;
+    setSelectedProduct(null);
+    setOrderProduct(product);
+    setOrderQuantity(1);
+    setOrderFulfillmentMethod('pickup');
+    setOrderError('');
+    setOrderReceipt(null);
+  }
+
+  async function submitOrder(event) {
+    event.preventDefault();
+    if (!orderProduct || orderBusy) return;
+    const form = new FormData(event.currentTarget);
+    const orderInput = {
+      productId: orderProduct.id,
+      quantity: Number(form.get('quantity')),
+      buyerName: String(form.get('buyerName') || '').trim(),
+      buyerEmail: String(form.get('buyerEmail') || '').trim(),
+      buyerPhone: String(form.get('buyerPhone') || '').trim(),
+      buyerCountry: String(form.get('buyerCountry') || '').trim(),
+      buyerCity: String(form.get('buyerCity') || '').trim(),
+      fulfillmentMethod: orderFulfillmentMethod,
+      deliveryAddress: String(form.get('deliveryAddress') || '').trim(),
+      buyerNote: String(form.get('buyerNote') || '').trim(),
+    };
+    setOrderBusy(true);
+    setOrderError('');
+    try {
+      const result = await api('/orders', { method: 'POST', body: orderInput });
+      if (!result?.order?.id || !result.order.orderCode) throw new Error(t("La commande n'a pas pu être enregistrée. Réessaie."));
+      setOrderReceipt(result.order);
+      if (user?.id) setOrders((current) => [result.order, ...current.filter((item) => item.id !== result.order.id)]);
+    } catch (error) {
+      setOrderError(error.message || t("La commande n'a pas pu être enregistrée. Réessaie."));
+    } finally {
+      setOrderBusy(false);
+    }
+  }
+
+  async function loadOrders() {
+    setOrdersOpen(true);
+    setOrdersLoading(true);
+    setOrdersError('');
+    try {
+      const result = await api('/orders');
+      setOrders(Array.isArray(result.orders) ? result.orders : []);
+    } catch (error) {
+      setOrdersError(error.message || t("Impossible de charger les commandes."));
+    } finally {
+      setOrdersLoading(false);
+    }
+  }
+
+  async function openOrders() {
+    setMobileMenuOpen(false);
+    const session = await requireSignedInSession({ type: 'orders' });
+    if (!session) return;
+    await loadOrders();
+  }
+
+  async function updateOrderStatus(order, status) {
+    setOrdersError('');
+    try {
+      const result = await api(`/orders/${encodeURIComponent(order.id)}/status`, { method: 'POST', body: { status } });
+      setOrders((current) => current.map((item) => item.id === order.id ? { ...item, status: result.order.status, updatedAt: result.order.updatedAt } : item));
+    } catch (error) {
+      setOrdersError(error.message || t('Cette commande ne peut pas être modifiée par ce compte.'));
+    }
+  }
+
+  function exportOrdersCsv() {
+    if (!orders.length) return;
+    const columns = [
+      ['order_code', 'orderCode'], ['created_at', 'createdAt'], ['status', 'status'],
+      ['product_id', 'productId'], ['product_title', 'productTitle'], ['product_category', 'productCategory'],
+      ['seller_id', 'sellerId'], ['seller_name', 'sellerName'], ['buyer_id', 'buyerId'],
+      ['buyer_name', 'buyerName'], ['buyer_email', 'buyerEmail'], ['buyer_phone', 'buyerPhone'],
+      ['buyer_country', 'buyerCountry'], ['buyer_city', 'buyerCity'], ['delivery_address', 'deliveryAddress'],
+      ['fulfillment_method', 'fulfillmentMethod'], ['quantity', 'quantity'], ['unit_price', 'unitPrice'],
+      ['currency', 'currency'], ['subtotal', 'subtotal'], ['buyer_note', 'buyerNote'],
+      ['external_platform', 'externalPlatform'], ['external_order_id', 'externalOrderId'],
+      ['integration_status', 'integrationStatus'],
+    ];
+    const cell = (value) => {
+      let textValue = String(value ?? '');
+      if (/^[=+\-@\t\r]/.test(textValue)) textValue = `'${textValue}`;
+      return `"${textValue.replace(/"/g, '""')}"`;
+    };
+    const csv = '\uFEFF' + [columns.map(([label]) => cell(label)).join(','), ...orders.map((order) => columns.map(([, key]) => cell(order[key])).join(','))].join('\r\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `rinivo-commandes-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   async function selectConversation(conversation) {
@@ -772,6 +918,10 @@ export default function App() {
         : [...new Set([...current, product.sellerId])]);
       setNotice(alreadyFollowing ? `Tu ne suis plus ${product.seller}.` : `Tu suis maintenant ${product.seller}.`);
       window.setTimeout(() => setNotice(''), 3000);
+      return;
+    }
+    if (intent.type === 'orders') {
+      await loadOrders();
       return;
     }
     if (intent.type === 'messages') {
@@ -1023,6 +1173,13 @@ export default function App() {
               <option value="fr">Français</option><option value="en">English</option><option value="zh">中文</option>
             </select>
           </label>
+          <label className="app-menu-language app-menu-theme">
+            <span>{t('Thème de l’interface')}</span>
+            <select aria-label={t('Thème de l’interface')} value={theme} onChange={(event) => void updateTheme(event.target.value)}>
+              <option value="classic">{t('Vert et crème')}</option><option value="blue">{t('Bleu et blanc')}</option>
+            </select>
+          </label>
+          {themeSyncError && <p className="form-error" role="alert">{t(themeSyncError)}</p>}
           {user ? <div className="app-menu-account">
             <span className="app-menu-avatar">{user.displayName?.slice(0, 1)?.toUpperCase() || <UserRound size={20} />}</span>
             <div className="app-menu-account-copy"><strong>{user.displayName}</strong><small>{user.accountType === 'seller' ? t("Compte vendeur") : t("Utilisateur normal")}</small></div>
@@ -1042,6 +1199,7 @@ export default function App() {
             <div className="app-menu-group">
               <span className="app-menu-label">{t("Mon espace")}</span>
               <button type="button" className="app-menu-item" onClick={() => void openMenuProfile()}><UserRound size={18} /><span>{t("Profil")}</span></button>
+              <button type="button" className="app-menu-item" onClick={() => void openOrders()}><ShoppingBag size={18} /><span>{t("Mes commandes")}</span></button>
               <button type="button" className="app-menu-item" onClick={() => void openMenuFollowing()}><Users size={18} /><span>{t("Mes boutiques suivies")}</span></button>
               <button type="button" className="app-menu-item" onClick={openMenuFavorites}><Bookmark size={18} /><span>{t("Mes favoris")}</span><span className="app-menu-count">{favorites.length}</span></button>
             </div>
@@ -1140,6 +1298,7 @@ export default function App() {
                     <div className="product-category">{t(product.category)}<span>{t(product.country)}</span></div>
                     <button className="product-title-button" onClick={() => openProduct(product)}><h3>{product.title}</h3></button>
                     <div className="product-price">{formatPrice(product.price, product.currency)}</div>
+                    {product.sellerId && !product.isDemo && product.sellerId !== user?.id && <button type="button" className="card-order-button" onClick={() => openOrder(product)}><ShoppingBag size={14} />{t(" Commander")}</button>}
                     <div className="seller-line"><span className="seller-avatar">{product.seller.slice(0, 1)}</span><span className="seller-name">{product.seller}{product.verified && <BadgeCheck size={13} />}</span><button className={`follow-small ${following.includes(product.sellerId) ? 'is-following' : ''}`} disabled={product.sellerId === user?.id} onClick={() => toggleFollow(product)}>{product.sellerId === user?.id ? t("Ta boutique") : following.includes(product.sellerId) ? t("Suivi") : t("Suivre")}</button><span className="product-location">{product.city}</span></div>
                   </div>
                 </article>
@@ -1239,6 +1398,8 @@ export default function App() {
             <p className="modal-intro">{t("Gère les informations visibles et les personnes qui peuvent commencer une conversation avec toi.")}</p>
             <form className="settings-form" onSubmit={savePrivacySettings}>
               <label className="settings-select settings-language"><span><strong>{t('Langue de l’application')}</strong><small>Français · English · 中文</small></span><select aria-label={t('Langue de l’application')} value={language} onChange={(event) => setLanguage(event.target.value)}><option value="fr">{t("Français")}</option><option value="en">{t("English")}</option><option value="zh">{t("中文")}</option></select></label>
+              <label className="settings-select settings-theme"><span><strong>{t('Thème de l’interface')}</strong><small>{t('Ce thème suit ton compte sur tes autres appareils.')}</small></span><select aria-label={t('Thème de l’interface')} value={theme} onChange={(event) => void updateTheme(event.target.value)}><option value="classic">{t('Vert et crème')}</option><option value="blue">{t('Bleu et blanc')}</option></select></label>
+              {themeSyncError && <p className="form-error" role="alert">{t(themeSyncError)}</p>}
               <section className="settings-section" aria-labelledby="privacy-title">
                 <h3 id="privacy-title"><ShieldCheck size={16} />{t(" Confidentialité")}</h3>
                 <label className="settings-toggle"><span><strong>{t("Apparaître dans les recherches de personnes")}</strong><small>{t("Si tu désactives cette option, tes produits restent visibles sur le marché.")}</small></span><input type="checkbox" checked={settingsDraft.discoverable} onChange={(event) => setSettingsDraft((current) => ({ ...current, discoverable: event.target.checked }))} /></label>
@@ -1258,12 +1419,84 @@ export default function App() {
           </section>
         </div>
       )}
+      {orderProduct && (
+        <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setOrderProduct(null); }}>
+          <section className="sell-modal order-modal" role="dialog" aria-modal="true" aria-labelledby="order-title">
+            <div className="modal-heading"><div><div className="section-kicker">{t("Commander ce produit")}</div><h2 id="order-title">{orderReceipt ? t("Commande envoyée") : orderProduct.title}</h2></div><button className="icon-button" aria-label={t("Fermer")} onClick={() => setOrderProduct(null)}><X size={21} /></button></div>
+            {orderReceipt ? (
+              <div className="order-receipt" aria-live="polite">
+                <div className="order-receipt-icon"><Check size={22} /></div>
+                <p>{t("Le vendeur a reçu ta demande. Le paiement et la livraison ne sont pas encore gérés par RINIVO.")}</p>
+                <div className="order-reference"><span>{t("Référence de commande")}</span><strong>{orderReceipt.orderCode}</strong></div>
+                <div className="order-receipt-total"><span>{t("Sous-total : ")}</span><strong>{formatPrice(orderReceipt.subtotal, orderReceipt.currency)}</strong></div>
+                <button className="button button-dark publish-button" type="button" onClick={() => setOrderProduct(null)}>{t("Fermer")}</button>
+              </div>
+            ) : (
+              <>
+                <p className="modal-intro">{orderProduct.seller}{t(" · ")}{orderProduct.city}{t(", ")}{t(orderProduct.country)}</p>
+                <form className="sell-form order-form" onSubmit={submitOrder}>
+                  <div className="order-product-summary"><span>{t("Quantité")}</span><strong>{formatPrice(orderProduct.price, orderProduct.currency)} {t("par article")}</strong></div>
+                  <label>{t("Nom complet")}<input name="buyerName" required maxLength="80" autoComplete="name" defaultValue={user?.displayName || ''} /></label>
+                  <div className="form-row"><label>{t("Téléphone / WhatsApp")}<input name="buyerPhone" type="tel" required maxLength="30" autoComplete="tel" placeholder="+509..." /></label><label>{t("E-mail (facultatif)")}<input name="buyerEmail" type="email" maxLength="254" autoComplete="email" defaultValue={user?.email || ''} /></label></div>
+                  <div className="form-row"><label>{t("Pays")}<input name="buyerCountry" required maxLength="80" autoComplete="country-name" defaultValue={user?.country || ''} /></label><label>{t("Ville")}<input name="buyerCity" required maxLength="80" autoComplete="address-level2" /></label></div>
+                  <label>{t("Mode de remise")}<select value={orderFulfillmentMethod} onChange={(event) => setOrderFulfillmentMethod(event.target.value)}><option value="pickup">{t("Retrait auprès du vendeur")}</option><option value="delivery">{t("Livraison à l'adresse")}</option></select></label>
+                  {orderFulfillmentMethod === 'delivery' && <label>{t("Adresse de livraison")}<textarea name="deliveryAddress" required maxLength="300" rows="2" autoComplete="street-address" /></label>}
+                  <label>{t("Message au vendeur (facultatif)")}<textarea name="buyerNote" maxLength="500" rows="3" /></label>
+                  <label>{t("Quantité")}<input name="quantity" type="number" min="1" max="99" step="1" required value={orderQuantity} onChange={(event) => setOrderQuantity(Math.max(1, Math.min(99, Number(event.target.value) || 1)))} /></label>
+                  <div className="order-total"><span>{t("Sous-total : ")}</span><strong>{formatPrice(Number(orderProduct.price) * orderQuantity, orderProduct.currency)}</strong></div>
+                  <div className="order-no-payment"><ShieldCheck size={16} /><span>{t("Aucun paiement n’est effectué maintenant. Le vendeur confirme la disponibilité et les modalités de remise.")}</span></div>
+                  {orderError && <p className="form-notice" role="alert">{t(orderError)}</p>}
+                  <button className="button button-dark publish-button" type="submit" disabled={orderBusy}>{orderBusy ? t("Envoi de la commande...") : <>{t("Envoyer la commande")} <ArrowRight size={16} /></>}</button>
+                </form>
+              </>
+            )}
+          </section>
+        </div>
+      )}
       {selectedProduct && (
         <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedProduct(null); }}>
           <section className="product-detail-modal" role="dialog" aria-modal="true" aria-labelledby="product-detail-title">
             <button className="icon-button detail-close" aria-label={t("Fermer")} onClick={() => setSelectedProduct(null)}><X size={20} /></button>
             <div className="detail-photo">{selectedProduct.image ? <img src={imageSource(selectedProduct.image)} alt={selectedProduct.title} /> : <div className="photo-placeholder"><Camera size={30} /><span>{t("Photo de l’annonce")}</span></div>}</div>
-            <div className="detail-content"><div className="section-kicker">{t(selectedProduct.category)}{t(" · ")}{t(selectedProduct.country)}</div><h2 id="product-detail-title">{selectedProduct.title}</h2><div className="detail-price">{formatPrice(selectedProduct.price, selectedProduct.currency)}</div><p className="detail-description">{selectedProduct.description || t("Le vendeur n’a pas encore ajouté de description.")}</p><div className="detail-seller"><span className="seller-avatar">{selectedProduct.seller.slice(0, 1)}</span><span><strong>{selectedProduct.seller}</strong><small><MapPin size={12} />{t(" ")}{selectedProduct.city}{t(", ")}{t(selectedProduct.country)}</small></span></div>{sellerProfile && <p className="seller-stats">{sellerProfile.followerCount}{t(sellerProfile.followerCount === 1 ? " abonné · " : " abonnés · ")}{sellerProfile.productCount}{t(sellerProfile.productCount === 1 ? " annonce" : " annonces")}</p>}<div className="detail-actions"><button className="button button-outline" onClick={() => toggleFollow(selectedProduct)} disabled={selectedProduct.sellerId === user?.id}>{following.includes(selectedProduct.sellerId) ? t("Boutique suivie") : t("Suivre la boutique")}</button><button className="button button-dark" onClick={() => beginConversation(selectedProduct)} disabled={selectedProduct.sellerId === user?.id}><MessageCircle size={16} />{t(" ")}{selectedProduct.sellerId === user?.id ? t("Ta propre annonce") : t("Écrire au vendeur")}</button></div>{user?.accountType === 'seller' && selectedProduct.sellerId !== user.id && <p className="seller-buyer-note">{t("En tant que vendeur, tu peux aussi acheter auprès d’autres boutiques. Écris au vendeur pour convenir de l’achat.")}</p>}<div className="form-footnote"><ShieldCheck size={15} />{t(" Messagerie privée : seuls les participants ont accès à la conversation.")}</div></div>
+            <div className="detail-content"><div className="section-kicker">{t(selectedProduct.category)}{t(" · ")}{t(selectedProduct.country)}</div><h2 id="product-detail-title">{selectedProduct.title}</h2><div className="detail-price">{formatPrice(selectedProduct.price, selectedProduct.currency)}</div><p className="detail-description">{selectedProduct.description || t("Le vendeur n’a pas encore ajouté de description.")}</p><div className="detail-seller"><span className="seller-avatar">{selectedProduct.seller.slice(0, 1)}</span><span><strong>{selectedProduct.seller}</strong><small><MapPin size={12} />{t(" ")}{selectedProduct.city}{t(", ")}{t(selectedProduct.country)}</small></span></div>{sellerProfile && <p className="seller-stats">{sellerProfile.followerCount}{t(sellerProfile.followerCount === 1 ? " abonné · " : " abonnés · ")}{sellerProfile.productCount}{t(sellerProfile.productCount === 1 ? " annonce" : " annonces")}</p>}<div className={selectedProduct.sellerId && !selectedProduct.isDemo && selectedProduct.sellerId !== user?.id ? "detail-actions has-order" : "detail-actions"}><button className="button button-outline" onClick={() => toggleFollow(selectedProduct)} disabled={selectedProduct.sellerId === user?.id}>{following.includes(selectedProduct.sellerId) ? t("Boutique suivie") : t("Suivre la boutique")}</button><button className="button button-dark" onClick={() => beginConversation(selectedProduct)} disabled={selectedProduct.sellerId === user?.id}><MessageCircle size={16} />{t(" ")}{selectedProduct.sellerId === user?.id ? t("Ta propre annonce") : t("Écrire au vendeur")}</button>{selectedProduct.sellerId && !selectedProduct.isDemo && selectedProduct.sellerId !== user?.id && <button className="button button-dark" onClick={() => openOrder(selectedProduct)}><ShoppingBag size={16} />{t(" Commander")}</button>}</div>{user?.accountType === 'seller' && selectedProduct.sellerId !== user.id && <p className="seller-buyer-note">{t("En tant que vendeur, tu peux aussi commander auprès d’autres boutiques depuis cette fiche.")}</p>}<div className="form-footnote"><ShieldCheck size={15} />{t(" Messagerie privée : seuls les participants ont accès à la conversation.")}</div></div>
+          </section>
+        </div>
+      )}
+      {ordersOpen && user && (
+        <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setOrdersOpen(false); }}>
+          <section className="sell-modal orders-modal" role="dialog" aria-modal="true" aria-labelledby="orders-title">
+            <div className="modal-heading"><div><div className="section-kicker">RINIVO</div><h2 id="orders-title">{t("Mes commandes")}</h2></div><button className="icon-button" aria-label={t("Fermer")} onClick={() => setOrdersOpen(false)}><X size={21} /></button></div>
+            <p className="modal-intro">{t("Les nouvelles commandes des clients et tes demandes d’achat apparaîtront ici.")}</p>
+            <div className="orders-toolbar"><button className="button button-outline" type="button" onClick={exportOrdersCsv} disabled={!orders.length}><Download size={15} />{t("Exporter les commandes (CSV)")}</button></div>
+            {ordersLoading ? <p className="orders-state" role="status">{t("Chargement des commandes...")}</p> : ordersError ? <p className="form-notice" role="alert">{t(ordersError)}</p> : !orders.length ? <p className="orders-state">{t("Aucune commande pour le moment.")}</p> : (
+              <div className="orders-list">
+                {orders.map((order) => {
+                  const isSale = order.sellerId === user.id;
+                  const statusLabel = ({ pending: 'En attente', confirmed: 'Confirmée', preparing: 'En préparation', ready: 'Prête', completed: 'Terminée', rejected: 'Refusée', cancelled: 'Annulée' })[order.status] || 'En attente';
+                  const nextSellerAction = ({ pending: ['confirmed', 'Confirmer la commande'], confirmed: ['preparing', 'Passer en préparation'], preparing: ['ready', 'Marquer comme prête'], ready: ['completed', 'Terminer la commande'] })[order.status];
+                  return <article className="order-card" key={order.id}>
+                    <div className="order-card-heading"><div><span className="order-role">{t(isSale ? 'Commande reçue' : 'Ma demande')}</span><h3>{order.productTitle}</h3></div><span className={`order-status status-${order.status}`}>{t(statusLabel)}</span></div>
+                    <div className="order-card-meta"><span>{t("Référence de commande")}: <strong>{order.orderCode}</strong></span><time>{new Date(order.createdAt).toLocaleString(language === 'zh' ? 'zh-CN' : language)}</time></div>
+                    <div className="order-card-details">
+                      <span>{t("Quantité")}: {order.quantity}</span><strong>{t("Sous-total : ")}{formatPrice(order.subtotal, order.currency)}</strong>
+                      <span>{t("Mode : ")}{t(order.fulfillmentMethod === 'delivery' ? 'Livraison à l’adresse' : 'Retrait auprès du vendeur')}</span>
+                      <span>{t(isSale ? 'Client' : 'Vendeur')}: {isSale ? order.buyerName : order.sellerName}</span>
+                      <span>{t("Téléphone : ")}{order.buyerPhone}</span>
+                      {order.buyerEmail && <span>{t("E-mail : ")}{order.buyerEmail}</span>}
+                      <span>{t("Ville")}: {order.buyerCity}{t(", ")}{t(order.buyerCountry)}</span>
+                      {order.fulfillmentMethod === 'delivery' && order.deliveryAddress && <span className="order-address">{t("Adresse : ")}{order.deliveryAddress}</span>}
+                      {order.buyerNote && <span className="order-address">{t("Note : ")}{order.buyerNote}</span>}
+                    </div>
+                    {(isSale && nextSellerAction || !isSale && order.buyerId === user.id && order.status === 'pending') && <div className="order-actions">
+                      {isSale && nextSellerAction && <button className="button button-dark" type="button" onClick={() => void updateOrderStatus(order, nextSellerAction[0])}>{t(nextSellerAction[1])}</button>}
+                      {isSale && ['pending', 'confirmed', 'preparing'].includes(order.status) && <button className="button button-outline order-reject" type="button" onClick={() => void updateOrderStatus(order, 'rejected')}>{t("Refuser la commande")}</button>}
+                      {!isSale && order.buyerId === user.id && order.status === 'pending' && <button className="button button-outline order-reject" type="button" onClick={() => void updateOrderStatus(order, 'cancelled')}>{t("Annuler ma demande")}</button>}
+                    </div>}
+                  </article>;
+                })}
+              </div>
+            )}
+            {ordersError && !ordersLoading && orders.length > 0 && <p className="form-notice" role="alert">{t(ordersError)}</p>}
           </section>
         </div>
       )}

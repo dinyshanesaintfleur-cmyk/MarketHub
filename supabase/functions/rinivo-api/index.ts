@@ -174,6 +174,7 @@ function privacySettings(row: Record<string, any> | undefined) {
       ["everyone", "following", "nobody"].includes(row?.message_permission)
         ? row?.message_permission
         : "everyone",
+    theme: row?.theme === "blue" ? "blue" : "classic",
   };
 }
 
@@ -204,6 +205,37 @@ async function productView(row: Record<string, any> | undefined, viewerId: strin
     color: "sand",
     isFollowing: following,
     createdAt: row.created_at,
+  };
+}
+
+function orderView(row: Record<string, any>) {
+  return {
+    id: row.id,
+    orderCode: row.order_code,
+    productId: row.product_id,
+    sellerId: row.seller_id,
+    sellerName: row.seller_name,
+    productTitle: row.product_title,
+    productCategory: row.product_category,
+    unitPrice: Number(row.unit_price),
+    currency: row.currency,
+    quantity: Number(row.quantity),
+    subtotal: Number(row.subtotal),
+    buyerId: row.buyer_id,
+    buyerName: row.buyer_name,
+    buyerEmail: row.buyer_email,
+    buyerPhone: row.buyer_phone,
+    buyerCountry: row.buyer_country,
+    buyerCity: row.buyer_city,
+    deliveryAddress: row.delivery_address,
+    fulfillmentMethod: row.fulfillment_method,
+    buyerNote: row.buyer_note,
+    status: row.status,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    externalPlatform: row.external_platform,
+    externalOrderId: row.external_order_id,
+    integrationStatus: row.integration_status,
   };
 }
 
@@ -275,6 +307,12 @@ const writeLimiter = rateLimit({
   message: {
     error: "Trop d’actions en peu de temps. Réessaie dans quelques minutes.",
   },
+});
+const orderLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 12,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
 });
 const postUploadLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -513,6 +551,7 @@ app.post("/api/register", authLimiter, async (req, res, next) => {
         discoverable: true,
         showCountry: true,
         messagePermission: "everyone",
+        theme: "classic",
       },
     });
   } catch (error) {
@@ -779,6 +818,15 @@ app.post("/api/settings/privacy", requireAuth, async (req, res) => {
     "SELECT discoverable,show_country,message_permission FROM users WHERE id=?",
   ).get(req.user.id);
   res.json({ settings: privacySettings(user) });
+});
+
+app.post("/api/settings/theme", requireAuth, async (req, res) => {
+  const theme = req.body?.theme;
+  if (!["classic", "blue"].includes(theme)) {
+    return res.status(400).json({ error: "Choisis un thème disponible." });
+  }
+  await db.prepare("UPDATE users SET theme=? WHERE id=?").run(theme, req.user.id);
+  res.json({ theme });
 });
 
 app.get("/api/products", async (req, res) => {
@@ -1372,6 +1420,90 @@ app.post("/api/products", requireAuth, async (req, res, next) => {
   } catch (error) {
     next(error);
   }
+});
+
+app.post("/api/orders", orderLimiter, async (req, res, next) => {
+  try {
+    const productId = cleanText(req.body?.productId, 80);
+    const quantity = Number(req.body?.quantity);
+    const buyerName = cleanText(req.body?.buyerName, 80);
+    const buyerEmail = cleanText(req.body?.buyerEmail, 254).toLowerCase();
+    const buyerPhone = cleanText(req.body?.buyerPhone, 30);
+    const buyerCountry = cleanText(req.body?.buyerCountry, 80);
+    const buyerCity = cleanText(req.body?.buyerCity, 80);
+    const deliveryAddress = cleanText(req.body?.deliveryAddress, 300);
+    const fulfillmentMethod = cleanText(req.body?.fulfillmentMethod, 16);
+    const buyerNote = cleanText(req.body?.buyerNote, 500);
+    const phoneDigits = buyerPhone.replace(/\D/g, "");
+    if (
+      !productId || !Number.isInteger(quantity) || quantity < 1 || quantity > 99 ||
+      buyerName.length < 2 || phoneDigits.length < 7 || phoneDigits.length > 15 ||
+      !buyerCountry || !buyerCity || !["pickup", "delivery"].includes(fulfillmentMethod) ||
+      (buyerEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(buyerEmail)) ||
+      (fulfillmentMethod === "delivery" && !deliveryAddress)
+    ) {
+      return res.status(400).json({ error: "Vérifie les coordonnées, la quantité et le mode de remise." });
+    }
+    const product = await db.prepare(`SELECT products.*, users.display_name AS seller_name, users.is_demo AS seller_is_demo
+      FROM products JOIN users ON users.id = products.seller_id WHERE products.id = ?`).get(productId);
+    if (!product || Boolean(Number(product.is_demo)) || Boolean(Number(product.seller_is_demo))) {
+      return res.status(404).json({ error: "Ce produit ne peut pas recevoir de commande." });
+    }
+    if (req.user?.id && req.user.id === product.seller_id) {
+      return res.status(400).json({ error: "Tu ne peux pas commander ton propre produit." });
+    }
+    const unitPrice = Number(product.price);
+    const subtotal = Math.round((unitPrice * quantity + Number.EPSILON) * 100) / 100;
+    const id = randomUUID();
+    const now = new Date().toISOString();
+    const orderCode = `RNV-${now.slice(0, 10).replace(/-/g, "")}-${randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase()}`;
+    const values = [
+      id, orderCode, product.id, product.seller_id, req.user?.id || null,
+      product.seller_name, product.title, product.category, unitPrice, product.currency,
+      quantity, subtotal, buyerName, buyerEmail, buyerPhone, buyerCountry, buyerCity,
+      fulfillmentMethod === "delivery" ? deliveryAddress : "", fulfillmentMethod, buyerNote,
+      "pending", now, now, "", "", "not_connected",
+    ];
+    await db.prepare(`INSERT INTO orders (
+      id,order_code,product_id,seller_id,buyer_id,seller_name,product_title,product_category,
+      unit_price,currency,quantity,subtotal,buyer_name,buyer_email,buyer_phone,buyer_country,
+      buyer_city,delivery_address,fulfillment_method,buyer_note,status,created_at,updated_at,
+      external_platform,external_order_id,integration_status
+    ) VALUES (${values.map(() => "?").join(",")})`).run(...values);
+    const row = await db.prepare("SELECT * FROM orders WHERE id = ?").get(id);
+    res.status(201).json({ order: orderView(row) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.get("/api/orders", requireAuth, async (req, res) => {
+  const rows = await db.prepare(`SELECT * FROM orders
+    WHERE buyer_id = ? OR seller_id = ? ORDER BY created_at DESC LIMIT 200`).all(req.user.id, req.user.id);
+  res.json({ orders: rows.map(orderView) });
+});
+
+app.post("/api/orders/:orderId/status", requireAuth, async (req, res) => {
+  const nextStatus = cleanText(req.body?.status, 20);
+  const order = await db.prepare("SELECT * FROM orders WHERE id = ?").get(req.params.orderId);
+  if (!order) return res.status(404).json({ error: "Commande introuvable." });
+  const sellerTransitions: Record<string, string[]> = {
+    pending: ["confirmed", "rejected"],
+    confirmed: ["preparing", "rejected"],
+    preparing: ["ready", "rejected"],
+    ready: ["completed"],
+  };
+  const isSeller = order.seller_id === req.user.id;
+  const isBuyer = order.buyer_id === req.user.id;
+  const canCancel = isBuyer && order.status === "pending" && nextStatus === "cancelled";
+  const canUpdate = isSeller && (sellerTransitions[order.status] || []).includes(nextStatus);
+  if (!canCancel && !canUpdate) {
+    return res.status(403).json({ error: "Cette commande ne peut pas être modifiée par ce compte." });
+  }
+  const updatedAt = new Date().toISOString();
+  await db.prepare("UPDATE orders SET status = ?, updated_at = ? WHERE id = ?")
+    .run(nextStatus, updatedAt, order.id);
+  res.json({ order: { id: order.id, orderCode: order.order_code, status: nextStatus, updatedAt } });
 });
 
 app.get("/api/follows", requireAuth, async (req, res) => {
