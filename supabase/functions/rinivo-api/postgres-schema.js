@@ -33,7 +33,7 @@ export async function assertPostgresSchema(db) {
     SELECT column_name FROM information_schema.columns
     WHERE table_schema = 'public' AND table_name = 'users' AND column_name = ANY(?::text[])
   `).all(["last_seen_at", "theme"]);
-  const presentUserColumns = new Set(userColumns.map((row: Record<string, any>) => row.column_name));
+  const presentUserColumns = new Set(userColumns.map((row) => row.column_name));
   if (!presentUserColumns.has("last_seen_at")) {
     throw new Error(
       "Supabase schema is missing public.users.last_seen_at; apply the Rinivo user presence migration.",

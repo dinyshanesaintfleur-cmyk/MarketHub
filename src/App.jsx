@@ -221,9 +221,14 @@ export default function App() {
   const [messagesOpen, setMessagesOpen] = useState(false);
   const [conversations, setConversations] = useState([]);
   const [activeConversationId, setActiveConversationId] = useState('');
+  const [messageSending, setMessageSending] = useState(false);
   const [messages, setMessages] = useState([]);
   const [messageText, setMessageText] = useState('');
   const [messageError, setMessageError] = useState('');
+  const [messageSearch, setMessageSearch] = useState('');
+  const [messageSearchResults, setMessageSearchResults] = useState([]);
+  const [messageSearchLoading, setMessageSearchLoading] = useState(false);
+  const [messageSearchError, setMessageSearchError] = useState('');
   const [deletingMessageId, setDeletingMessageId] = useState('');
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [sellerProfile, setSellerProfile] = useState(null);
@@ -327,6 +332,26 @@ export default function App() {
     }, 220);
     return () => { active = false; window.clearTimeout(timer); };
   }, [globalSearch]);
+
+  useEffect(() => {
+    const term = messageSearch.trim();
+    if (!messagesOpen || term.length < 2) {
+      setMessageSearchResults([]);
+      setMessageSearchLoading(false);
+      setMessageSearchError('');
+      return undefined;
+    }
+    let active = true;
+    setMessageSearchLoading(true);
+    setMessageSearchError('');
+    const timer = window.setTimeout(() => {
+      api(`/search?q=${encodeURIComponent(term)}`)
+        .then((result) => { if (active) setMessageSearchResults(Array.isArray(result.users) ? result.users : []); })
+        .catch((error) => { if (active) setMessageSearchError(error.message || 'La recherche de membres est indisponible.'); })
+        .finally(() => { if (active) setMessageSearchLoading(false); });
+    }, 250);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [messageSearch, messagesOpen]);
 
   useEffect(() => {
     if (!globalSearchOpen) return undefined;
@@ -857,6 +882,7 @@ export default function App() {
   async function beginConversationWithUser(person) {
     const recipientId = person?.id;
     if (!user || !recipientId || recipientId === user.id) return;
+    setMessageError('');
     try {
       const result = await api('/conversations', { method: 'POST', body: { userId: recipientId } });
       setActiveConversationId(result.conversationId);
@@ -956,8 +982,9 @@ export default function App() {
   async function sendMessage(event) {
     event.preventDefault();
     const text = messageText.trim();
-    if (!text || !activeConversationId) return;
+    if (!text || !activeConversationId || messageSending) return;
     setMessageError('');
+    setMessageSending(true);
     let sentMessage;
     try {
       const result = await api(`/conversations/${encodeURIComponent(activeConversationId)}/messages`, { method: 'POST', body: { text } });
@@ -973,6 +1000,8 @@ export default function App() {
     } catch (error) {
       setMessageError(error.message || 'Le message n’a pas pu être envoyé. Réessaie.');
       return;
+    } finally {
+      setMessageSending(false);
     }
     setConversations((current) => current.map((conversation) => conversation.id === activeConversationId
       ? { ...conversation, latestMessage: sentMessage.text, updatedAt: sentMessage.createdAt || new Date().toISOString() }
@@ -1506,16 +1535,24 @@ export default function App() {
             <div className="messages-heading"><div><div className="section-kicker">{t("ÉCHANGE ENTRE MEMBRES")}</div><h2 id="messages-title">{t("Messages")}</h2></div><button className="icon-button" aria-label={t("Fermer les messages")} onClick={() => setMessagesOpen(false)}><X size={21} /></button></div>
             <div className="messages-layout">
               <aside className="conversation-list" aria-label={t("Conversations")}>
+                <label className="message-search-wrap">
+                  <span>{t("Nouveau message")}</span>
+                  <span className="message-search-field"><Search size={14} aria-hidden="true" /><input type="search" value={messageSearch} onChange={(event) => setMessageSearch(event.target.value)} placeholder={t("Chercher un membre par nom")} aria-label={t("Chercher un membre par nom")} autoComplete="off" /></span>
+                </label>
+                {messageSearch.trim().length >= 2 ? <div className="message-search-results" aria-live="polite">
+                  {messageSearchLoading ? <p className="message-search-hint" role="status">{t("Recherche en cours…")}</p> : messageSearchError ? <p className="message-search-hint" role="alert">{t(messageSearchError)}</p> : !messageSearchResults.length ? <p className="message-search-hint">{t("Aucun membre trouvé.")}</p> : messageSearchResults.filter((person) => person.id !== user.id).map((person) => <button className="message-search-result" key={person.id} onClick={() => { setMessageSearch(''); setMessageSearchResults([]); void beginConversationWithUser(person); }}><span className="seller-avatar">{person.displayName.slice(0, 1)}</span><span><strong>{person.displayName}</strong><small>{person.accountType === 'seller' ? t("Vendeur") : t("Utilisateur")}{person.country ? ` · ${t(person.country)}` : ''}</small></span><MessageCircle size={14} /></button>)}
+                </div> : <div className="conversation-items">
                 {safeConversations.length ? safeConversations.map((conversation) => {
                   const presence = presenceLabel(conversation.otherUser.lastSeenAt, language, t);
                   return <button key={conversation.id} className={`conversation-item ${activeConversationId === conversation.id ? 'selected' : ''}`} onClick={() => selectConversation(conversation)}><span className="seller-avatar presence-avatar">{conversation.otherUser.displayName.slice(0, 1)}{presence.online && <i className="presence-avatar-dot" aria-hidden="true" />}</span><span><strong>{conversation.otherUser.displayName}</strong><small className={`presence-line ${presence.online ? 'is-online' : ''}`}><i className="presence-dot" aria-hidden="true" />{presence.label}</small><small>{conversation.latestMessage || t("Nouvelle conversation")}</small></span></button>;
-                }) : <p className="conversation-empty">{t("Tes échanges avec les vendeurs apparaîtront ici. Ouvre une annonce et choisis « Écrire au vendeur ».")}</p>}
+                }) : <p className="conversation-empty">{t("Aucune conversation pour le moment.")}</p>}
+                </div>}
               </aside>
               <div className="message-thread">
                 {activeConversation ? <>
                   <div className="thread-heading"><span className="seller-avatar">{activeConversation.otherUser.displayName.slice(0, 1)}</span><span className="thread-contact"><strong>{activeConversation.otherUser.displayName}</strong>{(() => { const presence = presenceLabel(activeConversation.otherUser.lastSeenAt, language, t); return <small className={`presence-line ${presence.online ? 'is-online' : ''}`} role="status"><i className="presence-dot" aria-hidden="true" />{presence.label}</small>; })()}</span></div>
                   <div className="message-list" aria-live="polite">{safeMessages.map((message) => { const timestamp = new Date(message.createdAt); const isMine = message.senderId === user.id; return <div key={message.id} className={`message-bubble ${isMine ? 'mine' : ''}`}><p>{message.text}</p><div className="message-bubble-footer">{!Number.isNaN(timestamp.getTime()) && <time>{timestamp.toLocaleTimeString(language === 'zh' ? 'zh-CN' : language, { hour: '2-digit', minute: '2-digit' })}</time>}{isMine && <button className="message-delete" type="button" aria-label={t("Supprimer mon message")} title={t("Supprimer mon message")} disabled={deletingMessageId === message.id} onClick={() => void deleteMessage(message)}><Trash2 size={13} /></button>}</div></div>; })}</div>
-                  <form className="message-compose" onSubmit={sendMessage}><input value={messageText} onChange={(event) => setMessageText(event.target.value)} maxLength="2000" placeholder={t("Écris ton message…")} aria-label={t("Écrire un message")} /><button className="button button-dark" type="submit" aria-label={t("Envoyer le message")} disabled={!messageText.trim()}><Send size={16} /></button></form>
+                  <form className="message-compose" onSubmit={sendMessage}><input value={messageText} onChange={(event) => setMessageText(event.target.value)} maxLength="2000" placeholder={t("Écris ton message…")} aria-label={t("Écrire un message")} /><button className="button button-dark" type="submit" aria-label={t(messageSending ? "Envoi en cours…" : "Envoyer le message")} title={t(messageSending ? "Envoi en cours…" : "Envoyer le message")} aria-busy={messageSending} disabled={messageSending || !messageText.trim()}><Send size={16} /><span className="sr-only">{t(messageSending ? "Envoi en cours…" : "Envoyer le message")}</span></button></form>
                 </> : <div className="thread-empty"><MessageCircle size={27} /><h3>{t("Écris à un vendeur")}</h3><p>{t("Choisis une annonce, puis ouvre une conversation privée avec sa boutique.")}</p><button className="button button-outline" onClick={() => { setMessagesOpen(false); setActiveTab('market'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>{t("Explorer le marché")}</button></div>}
                 <div className="message-security-note"><ShieldCheck size={14} />{t(" Conversation privée, accès réservé aux participants.")}</div>
                 {messageError && <p className="form-notice" role="alert">{t(messageError)}</p>}

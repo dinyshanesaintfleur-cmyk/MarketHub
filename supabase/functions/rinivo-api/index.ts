@@ -387,7 +387,7 @@ function clearSessionCookie(res: Response) {
   );
 }
 
-app.use("/api", async (req, _res, next) => {
+app.use("/api", asyncRoute(async (req, _res, next) => {
   const token = cookieValue(req, sessionCookie);
   if (token) {
     const tokenHash = hashToken(token);
@@ -401,13 +401,23 @@ app.use("/api", async (req, _res, next) => {
     }
   }
   next();
-});
+}));
 
 function requireAuth(req: Request, res: Response, next: NextFunction) {
   if (!req.user) {
     return res.status(401).json({ error: "Connecte-toi pour continuer." });
   }
   next();
+}
+
+// Supabase's Edge Function currently runs Express 4, which does not forward
+// rejected async route promises to the error middleware by itself.
+function asyncRoute(
+  handler: (req: Request, res: Response, next: NextFunction) => Promise<unknown>,
+) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    void Promise.resolve(handler(req, res, next)).catch(next);
+  };
 }
 
 const authLimiter = rateLimit({
@@ -1471,6 +1481,7 @@ app.post("/api/orders", orderLimiter, async (req, res, next) => {
       external_platform,external_order_id,integration_status
     ) VALUES (${values.map(() => "?").join(",")})`).run(...values);
     const row = await db.prepare("SELECT * FROM orders WHERE id = ?").get(id);
+    if (!row) throw new Error("The order was inserted but could not be read back.");
     res.status(201).json({ order: orderView(row) });
   } catch (error) {
     next(error);
@@ -1564,7 +1575,7 @@ app.get("/api/users/:userId", async (req, res) => {
   });
 });
 
-app.post("/api/conversations", requireAuth, async (req, res) => {
+app.post("/api/conversations", requireAuth, asyncRoute(async (req, res) => {
   const otherId = cleanText(req.body?.userId, 80);
   if (!otherId || otherId === req.user.id) {
     return res.status(400).json({ error: "Choisis un autre utilisateur." });
@@ -1607,9 +1618,9 @@ app.post("/api/conversations", requireAuth, async (req, res) => {
     return res.status(500).json({ error: "La conversation n’a pas été créée." });
   }
   res.status(201).json({ conversationId: conversation.id });
-});
+}));
 
-app.get("/api/conversations", requireAuth, async (req, res) => {
+app.get("/api/conversations", requireAuth, asyncRoute(async (req, res) => {
   res.set("Cache-Control", "private, no-store");
   const rows = await db.prepare(`SELECT c.id,c.created_at,
     CASE WHEN c.participant_a=? THEN b.id ELSE a.id END AS other_id,
@@ -1640,7 +1651,7 @@ app.get("/api/conversations", requireAuth, async (req, res) => {
     updatedAt: row.latest_at || row.created_at,
   }));
   res.json({ conversations });
-});
+}));
 
 async function participantConversation(conversationId: string, userId: string) {
   return (await db.prepare(
@@ -1652,7 +1663,7 @@ async function participantConversation(conversationId: string, userId: string) {
 app.get(
   "/api/conversations/:conversationId/messages",
   requireAuth,
-  async (req, res) => {
+  asyncRoute(async (req, res) => {
     res.set("Cache-Control", "private, no-store");
     const conversation = await participantConversation(
       req.params.conversationId,
@@ -1673,13 +1684,13 @@ app.get(
       createdAt: message.created_at,
     }));
     res.json({ messages });
-  },
+  }),
 );
 
 app.delete(
   "/api/conversations/:conversationId/messages/:messageId",
   requireAuth,
-  async (req, res) => {
+  asyncRoute(async (req, res) => {
     const conversation = await participantConversation(
       req.params.conversationId,
       req.user.id,
@@ -1694,13 +1705,13 @@ app.delete(
       return res.status(404).json({ error: "Message introuvable." });
     }
     res.json({ deleted: true });
-  },
+  }),
 );
 
 app.post(
   "/api/conversations/:conversationId/messages",
   requireAuth,
-  async (req, res) => {
+  asyncRoute(async (req, res) => {
     const conversation = await participantConversation(
       req.params.conversationId,
       req.user.id,
@@ -1734,7 +1745,7 @@ app.post(
     res.status(201).json({
       message: { id, senderId: req.user.id, text, createdAt },
     });
-  },
+  }),
 );
 
 app.use(
@@ -1742,7 +1753,7 @@ app.use(
   (_req, res) => res.status(404).json({ error: "Route introuvable." }),
 );
 
-app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
+app.use((error: unknown, req: Request, res: Response, _next: NextFunction) => {
   if (
     error && typeof error === "object" && "type" in error &&
     error.type === "entity.too.large"
@@ -1750,7 +1761,7 @@ app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
     return res.status(413).json({ error: "La photo est trop volumineuse." });
   }
   const message = error instanceof Error ? error.message : "unknown error";
-  process.stderr.write(`Rinivo request failed: ${message}\n`);
+  process.stderr.write(`Rinivo request failed [${req.method} ${req.path}]: ${message}\n`);
   res.status(500).json({ error: "Une erreur est survenue. Réessaie." });
 });
 
