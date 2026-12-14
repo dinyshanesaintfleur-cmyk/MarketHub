@@ -184,6 +184,12 @@ db.exec(`
     PRIMARY KEY(follower_id, followed_id),
     CHECK(follower_id <> followed_id)
   );
+  CREATE TABLE IF NOT EXISTS product_favorites (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    product_id TEXT NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY(user_id, product_id)
+  );
   CREATE TABLE IF NOT EXISTS conversations (
     id TEXT PRIMARY KEY,
     participant_a TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -598,9 +604,10 @@ app.get('/api/health', async (_req, res, next) => {
   }
 });
 app.get('/api/session', async (req, res) => {
-  if (!req.user) return res.json({ user: null, following: [] });
+  if (!req.user) return res.json({ user: null, following: [], favorites: [] });
   const following = (await db.prepare('SELECT followed_id FROM follows WHERE follower_id = ?').all(req.user.id)).map((row) => row.followed_id);
-  res.json({ user: publicUser(req.user), following, settings: privacySettings(req.user) });
+  const favorites = (await db.prepare('SELECT product_id FROM product_favorites WHERE user_id = ?').all(req.user.id)).map((row) => row.product_id);
+  res.json({ user: publicUser(req.user), following, favorites, settings: privacySettings(req.user) });
 });
 
 app.post('/api/presence', requireAuth, async (req, res, next) => {
@@ -638,7 +645,7 @@ app.post('/api/register', authLimiter, async (req, res, next) => {
     const expiresAt = new Date(Date.now() + sessionDays * 86400000).toISOString();
     (await db.prepare('INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)').run(tokenHash, user.id, expiresAt));
     setSessionCookie(res, token);
-    res.status(201).json({ user: { id: user.id, displayName, email, country, accountType, createdAt: user.createdAt, isDemo: false }, following: [], settings: { discoverable: true, showCountry: true, messagePermission: 'everyone', theme: 'classic' } });
+    res.status(201).json({ user: { id: user.id, displayName, email, country, accountType, createdAt: user.createdAt, isDemo: false }, following: [], favorites: [], settings: { discoverable: true, showCountry: true, messagePermission: 'everyone', theme: 'classic' } });
   } catch (error) { next(error); }
 });
 
@@ -656,7 +663,8 @@ app.post('/api/login', authLimiter, async (req, res, next) => {
     (await db.prepare('INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)').run(tokenHash, user.id, expiresAt));
     setSessionCookie(res, token);
     const following = (await db.prepare('SELECT followed_id FROM follows WHERE follower_id = ?').all(user.id)).map((row) => row.followed_id);
-    res.json({ user: publicUser(user), following, settings: privacySettings(user) });
+    const favorites = (await db.prepare('SELECT product_id FROM product_favorites WHERE user_id = ?').all(user.id)).map((row) => row.product_id);
+    res.json({ user: publicUser(user), following, favorites, settings: privacySettings(user) });
   } catch (error) { next(error); }
 });
 
@@ -1143,6 +1151,37 @@ app.get('/api/follows', requireAuth, async (req, res) => {
     FROM follows JOIN users ON users.id=follows.followed_id LEFT JOIN products ON products.seller_id=users.id
     WHERE follows.follower_id=? GROUP BY users.id ORDER BY users.display_name`).all(req.user.id));
   res.json({ sellers: rows.map((row) => ({ id: row.id, displayName: row.display_name, country: row.country, productCount: row.product_count })) });
+});
+
+app.get('/api/favorites', requireAuth, async (req, res) => {
+  const rows = await db.prepare('SELECT product_id FROM product_favorites WHERE user_id = ? ORDER BY created_at DESC').all(req.user.id);
+  res.json({ favorites: rows.map((row) => row.product_id) });
+});
+
+app.put('/api/favorites', requireAuth, async (req, res) => {
+  const submittedIds = Array.isArray(req.body?.productIds) ? req.body.productIds : [];
+  const productIds = [...new Set(submittedIds.filter((id) => typeof id === 'string' && id.length > 0 && id.length <= 128))].slice(0, 300);
+  for (const productId of productIds) {
+    const exists = await db.prepare('SELECT 1 FROM products WHERE id = ?').get(productId);
+    if (!exists) continue;
+    await db.prepare('INSERT INTO product_favorites(user_id,product_id,created_at) VALUES(?,?,?) ON CONFLICT(user_id,product_id) DO NOTHING')
+      .run(req.user.id, productId, new Date().toISOString());
+  }
+  const rows = await db.prepare('SELECT product_id FROM product_favorites WHERE user_id = ? ORDER BY created_at DESC').all(req.user.id);
+  res.json({ favorites: rows.map((row) => row.product_id) });
+});
+
+app.post('/api/favorites/:productId', requireAuth, async (req, res) => {
+  const product = await db.prepare('SELECT id FROM products WHERE id = ?').get(req.params.productId);
+  if (!product) return res.status(404).json({ error: 'Produit introuvable.' });
+  await db.prepare('INSERT INTO product_favorites(user_id,product_id,created_at) VALUES(?,?,?) ON CONFLICT(user_id,product_id) DO NOTHING')
+    .run(req.user.id, product.id, new Date().toISOString());
+  res.json({ favorite: true });
+});
+
+app.delete('/api/favorites/:productId', requireAuth, async (req, res) => {
+  await db.prepare('DELETE FROM product_favorites WHERE user_id = ? AND product_id = ?').run(req.user.id, req.params.productId);
+  res.json({ favorite: false });
 });
 
 app.post('/api/follows/:userId', requireAuth, async (req, res) => {

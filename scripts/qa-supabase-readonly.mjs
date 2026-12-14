@@ -4,7 +4,7 @@ import { createPostgresDatabase } from '../server/postgres-database.js';
 
 const projectRef = process.env.RINIVO_SUPABASE_PROJECT_REF;
 const requiredTables = [
-  'users', 'sessions', 'password_reset_tokens', 'products', 'follows',
+  'users', 'sessions', 'password_reset_tokens', 'products', 'follows', 'product_favorites',
   'conversations', 'messages', 'posts', 'post_likes', 'post_comments', 'stories',
 ];
 

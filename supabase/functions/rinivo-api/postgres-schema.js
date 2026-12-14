@@ -5,6 +5,7 @@ export const REQUIRED_POSTGRES_TABLES = Object.freeze([
   "products",
   "orders",
   "follows",
+  "product_favorites",
   "conversations",
   "messages",
   "posts",

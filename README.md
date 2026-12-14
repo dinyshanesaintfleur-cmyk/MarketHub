@@ -22,13 +22,14 @@ Le site s’ouvre sur `http://localhost:4175`. La commande démarre aussi l’AP
 - Profils de boutiques accessibles depuis les publications et filtres « Pour toi » / « Abonnements ».
 - Consultation et publication d’annonces communes aux personnes qui utilisent le même serveur, avec photos, pays et devises proposées (USD, HTG, EUR, CAD et DOP).
 - Suivi et retrait du suivi des boutiques.
+- Favoris sauvegardés au compte après connexion et synchronisés entre appareils; les favoris invités restent dans le navigateur.
 - Conversations privées entre deux comptes; le serveur refuse l’accès aux personnes qui ne participent pas à la conversation.
 - Contenu des messages chiffré avec AES-256-GCM dans la base; le transport de production exige HTTPS. Il s’agit du chiffrement standard choisi, pas d’un chiffrement de bout en bout.
 - Protection des routes d’écriture par limiteur d’actions, et des inscriptions/connexions par un limiteur plus strict; les en-têtes de sécurité, le contrôle d’origine et l’exigence HTTPS en production sont activés.
 - Les photos téléversées sont limitées en taille et contrôlées par leur signature binaire. Android refuse le trafic HTTP non chiffré et désactive la sauvegarde système de ses données.
 - Identité Rinivo avec chariot, utilisée sur le site et les icônes Android/iOS.
 
-Les comptes ne sont pas encore vérifiés par e-mail. La réinitialisation de mot de passe, les paiements, la livraison, la modération et les notifications ne sont pas intégrés. Les publications, stories, annonces et messages sont partagés uniquement à travers une instance du serveur; aucune instance publique n’a été déployée.
+Les comptes ne sont pas encore vérifiés par e-mail. Les paiements, la livraison, la modération et les notifications ne sont pas intégrés. Le site public est déployé sur Vercel avec son API et sa base Supabase; la version Android n’est pas recompilée ni vérifiée par ce projet de travail.
 
 ## Préparer les applications mobiles
 

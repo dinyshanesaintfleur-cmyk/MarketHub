@@ -457,13 +457,17 @@ app.get("/api/health", async (_req, res, next) => {
   }
 });
 app.get("/api/session", async (req, res) => {
-  if (!req.user) return res.json({ user: null, following: [] });
+  if (!req.user) return res.json({ user: null, following: [], favorites: [] });
   const following =
     (await db.prepare("SELECT followed_id FROM follows WHERE follower_id = ?")
       .all(req.user.id)).map((row) => row.followed_id);
+  const favorites =
+    (await db.prepare("SELECT product_id FROM product_favorites WHERE user_id = ?")
+      .all(req.user.id)).map((row) => row.product_id);
   res.json({
     user: publicUser(req.user),
     following,
+    favorites,
     settings: privacySettings(req.user),
   });
 });
@@ -557,6 +561,7 @@ app.post("/api/register", authLimiter, async (req, res, next) => {
         isDemo: false,
       },
       following: [],
+      favorites: [],
       settings: {
         discoverable: true,
         showCountry: true,
@@ -597,9 +602,13 @@ app.post("/api/login", authLimiter, async (req, res, next) => {
     const following =
       (await db.prepare("SELECT followed_id FROM follows WHERE follower_id = ?")
         .all(user.id)).map((row) => row.followed_id);
+    const favorites =
+      (await db.prepare("SELECT product_id FROM product_favorites WHERE user_id = ?")
+        .all(user.id)).map((row) => row.product_id);
     res.json({
       user: publicUser(user),
       following,
+      favorites,
       settings: privacySettings(user),
     });
   } catch (error) {
@@ -1553,6 +1562,52 @@ app.get("/api/follows", requireAuth, async (req, res) => {
       productCount: row.product_count,
     })),
   });
+});
+
+app.get("/api/favorites", requireAuth, async (req, res) => {
+  const rows = await db.prepare(
+    "SELECT product_id FROM product_favorites WHERE user_id = ? ORDER BY created_at DESC",
+  ).all(req.user.id);
+  res.json({ favorites: rows.map((row) => row.product_id) });
+});
+
+app.put("/api/favorites", requireAuth, async (req, res) => {
+  const submittedIds = Array.isArray(req.body?.productIds)
+    ? req.body.productIds
+    : [];
+  const productIds = [...new Set(submittedIds.filter((id) =>
+    typeof id === "string" && id.length > 0 && id.length <= 128
+  ))].slice(0, 300);
+  for (const productId of productIds) {
+    const product = await db.prepare("SELECT id FROM products WHERE id = ?")
+      .get(productId);
+    if (!product) continue;
+    await db.prepare(
+      "INSERT INTO product_favorites(user_id,product_id,created_at) VALUES(?,?,?) ON CONFLICT(user_id,product_id) DO NOTHING",
+    ).run(req.user.id, product.id, new Date().toISOString());
+  }
+  const rows = await db.prepare(
+    "SELECT product_id FROM product_favorites WHERE user_id = ? ORDER BY created_at DESC",
+  ).all(req.user.id);
+  res.json({ favorites: rows.map((row) => row.product_id) });
+});
+
+app.post("/api/favorites/:productId", requireAuth, async (req, res) => {
+  const product = await db.prepare("SELECT id FROM products WHERE id = ?").get(
+    req.params.productId,
+  );
+  if (!product) return res.status(404).json({ error: "Produit introuvable." });
+  await db.prepare(
+    "INSERT INTO product_favorites(user_id,product_id,created_at) VALUES(?,?,?) ON CONFLICT(user_id,product_id) DO NOTHING",
+  ).run(req.user.id, product.id, new Date().toISOString());
+  res.json({ favorite: true });
+});
+
+app.delete("/api/favorites/:productId", requireAuth, async (req, res) => {
+  await db.prepare(
+    "DELETE FROM product_favorites WHERE user_id = ? AND product_id = ?",
+  ).run(req.user.id, req.params.productId);
+  res.json({ favorite: false });
 });
 
 app.post("/api/follows/:userId", requireAuth, async (req, res) => {

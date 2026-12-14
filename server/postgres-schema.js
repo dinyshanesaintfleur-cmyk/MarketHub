@@ -1,5 +1,5 @@
 export const REQUIRED_POSTGRES_TABLES = Object.freeze([
-  'users', 'sessions', 'password_reset_tokens', 'products', 'orders', 'follows',
+  'users', 'sessions', 'password_reset_tokens', 'products', 'orders', 'follows', 'product_favorites',
   'conversations', 'messages', 'posts', 'post_likes', 'post_comments', 'stories',
 ]);
 
