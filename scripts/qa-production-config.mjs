@@ -55,7 +55,7 @@ const cases = [
   ['requires production password-recovery email settings', () => assert.throws(() => assertProductionConfig({ ...validEnv, RESEND_API_KEY: '' }, databaseUrl), /RESEND_API_KEY/)],
   ['accepts the full Rinivo database schema before startup', async () => {
     const db = { prepare: (sql) => sql.includes('information_schema.columns')
-      ? { get: async () => ({ present: 1 }) }
+      ? { all: async () => [{ column_name: 'last_seen_at' }, { column_name: 'theme' }] }
       : { all: async () => REQUIRED_POSTGRES_TABLES.map((table_name) => ({ table_name })) } };
     assert.equal(await assertPostgresSchema(db), true);
   }],
@@ -73,7 +73,7 @@ const cases = [
   }],
   ['rejects a database schema missing the online-presence column', async () => {
     const db = { prepare: (sql) => sql.includes('information_schema.columns')
-      ? { get: async () => null }
+      ? { all: async () => [{ column_name: 'theme' }] }
       : { all: async () => REQUIRED_POSTGRES_TABLES.map((table_name) => ({ table_name })) } };
     await assert.rejects(assertPostgresSchema(db), /missing public\.users\.last_seen_at/);
   }],

@@ -28,7 +28,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 ::selection { background: #d8e8cf; color: #173c2f; }
 
 .app-shell { overflow: hidden; min-height: 100vh; color: var(--ink); background: var(--paper); }
+.network-banner { position: sticky; top: 0; z-index: 30; min-height: 42px; display: grid; place-items: center; padding: 8px 16px; color: #704a0b; background: #fff1d5; border-bottom: 1px solid #ead29e; font-size: 12px; font-weight: 600; line-height: 1.45; text-align: center; }
 .site-header { height: 78px; display: flex; align-items: center; justify-content: space-between; padding: 0 max(5.5vw, calc((100vw - 1320px) / 2)); border-bottom: 1px solid rgba(30, 49, 38, .08); background: rgba(248,247,242,.97); position: sticky; top: 0; z-index: 20; }
+.site-header.is-offline { top: 42px; }
 .brand { display: inline-flex; align-items: center; gap: 9px; flex: 0 0 auto; }
 .brand-mark { width: 30px; height: 30px; flex: 0 0 auto; display: block; object-fit: contain; }
 .brand-name { font-size: 21px; letter-spacing: -.9px; font-weight: 700; color: var(--ink); }
@@ -687,6 +689,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .social-right-rail { display: none; }
 }
 @media (max-width: 760px) {
+.network-banner { min-height: 54px; }
+.site-header.is-offline { top: 54px; }
   .social-page { min-height: calc(100vh - 62px); padding: 13px 12px 82px; }
   .social-layout { display: block; width: min(650px, 100%); }
   .social-side-nav { display: none; }

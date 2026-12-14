@@ -10,15 +10,15 @@ Le contrôle en lecture seule du 4 décembre 2026 a confirmé sur ce projet : 11
 
 Render est retiré du projet à la demande de l’utilisateur. Le dépôt ne contient plus `render.yaml`; aucun service Render n’a été créé dans le parcours de déploiement suivi ici, donc il n’y a pas de service Rinivo à supprimer. L’API publique n’est pas hébergée sur Render.
 
-## Préparation Vercel du site web
+## Site web public et API Supabase
 
-Le fichier `vercel.json` configure le routage du site Vite : les appels `/api/*` passent par l’Edge Function `rinivo-api` du projet Supabase Rinivo et les autres routes reviennent vers `index.html` pour l’application React. Le navigateur garde ainsi la même origine pour l’interface et l’API, ce qui évite un proxy CORS côté client.
+Le site public est `https://rinivo.vercel.app/`; il répondait HTTP 200 le 14 décembre 2026. Le fichier `vercel.json` configure le routage du site Vite : les appels `/api/*` passent par l’Edge Function `rinivo-api` du projet Supabase Rinivo et les autres routes reviennent vers `index.html` pour l’application React. Le navigateur garde ainsi la même origine pour l’interface et l’API, ce qui évite un proxy CORS côté client.
 
-Cette configuration est prête localement mais le site n’est pas encore publié. Il faut connecter Vercel au dépôt GitHub Diny Shane, choisir la racine du projet, puis déployer. Après que Vercel ait attribué le domaine `*.vercel.app`, ajouter cette origine exacte à `APP_ORIGINS` dans les secrets Edge Functions de Supabase, puis vérifier `/api/health`, l’inscription, la connexion et le chargement du fil sur le domaine publié. Aucune URL `louissaint...chatgpt.site` ne doit être utilisée. La configuration Vercel n’envoie ni clé privée ni variable serveur dans le navigateur.
+La branche `rinivo-release` du dépôt GitHub Diny Shane déclenche les déploiements Vercel. L’origine `https://rinivo.vercel.app` est configurée côté API; le CORS du site et le parcours public de messages ont été vérifiés. La version web et la version Android partagent l’interface React, mais l’appareil Android n’a pas été testé dans cette passe. Aucune URL `louissaint...chatgpt.site` ne doit être utilisée. La configuration Vercel n’envoie ni clé privée ni variable serveur dans le navigateur.
 
 ## Ce qui reste à transférer/déployer
 
-Supabase héberge la base, les migrations et peut héberger Storage et Edge Functions. Il n’exécute pas directement le serveur Express actuel ni le site Vite. Le frontend web et le backend API ne sont pas encore publiés.
+Supabase héberge la base, les migrations et la fonction Edge `rinivo-api`; Vercel sert le frontend web et relaie ses appels `/api/*` vers Supabase. Le serveur Express dans `server/` reste la version locale de référence et ne s’exécute pas sur Vercel.
 
 Les médias n’ont pas été déplacés vers Supabase Storage. Le contrôle de la base trouve 3 publications référençant `/uploads/...`; les fichiers sous `data/` contiennent 10 médias (environ 3,98 Mo). Les autres images ont des URL externes. Aucun bucket Storage Rinivo n’existe actuellement. Ne configure pas l’écriture anonyme dans Storage; l’upload de production doit passer par un serveur/fonction authentifié.
 
@@ -42,7 +42,7 @@ Pour créer une sauvegarde, installer les outils clients PostgreSQL (`pg_dump` e
 
 Pour restaurer, définir `RINIVO_RESTORE_DATABASE_URL` (ou `RINIVO_RESTORE_DATABASE_URL_FILE`), `RINIVO_BACKUP_ENCRYPTION_KEY_FILE`, `RINIVO_RESTORE_PROJECT_REF`, `RINIVO_RESTORE_CONFIRM_PROJECT_REF` et `RINIVO_RESTORE_SOURCE_REF`, puis lancer `npm run restore:supabase -- "chemin\vers\archive.rbackup"`. Les références doivent être confirmées explicitement; la restauration échoue si l’archive ne s’authentifie pas, si sa source n’est pas confirmée ou si le projet de destination ne correspond pas à la confirmation. Elle est prévue pour une base de test vide dont le schéma a déjà été migré. Ne jamais valider cette procédure en écrasant la base Rinivo de production.
 
-Cette procédure n’est pas encore une sauvegarde opérationnelle : `pg_dump` et `pg_restore` ne sont pas installés dans l’environnement observé, aucune destination hors site n’est choisie, et aucun essai sur une vraie sauvegarde ni restauration de test n’a eu lieu. Le plan Supabase Free affiché dans le tableau de bord n’inclut pas les sauvegardes automatiques quotidiennes.
+Cette procédure n’est pas encore une sauvegarde opérationnelle : `pg_dump` et `pg_restore` ne sont pas installés dans l’environnement observé, aucune destination hors site n’est choisie, et aucun essai sur une vraie sauvegarde ni restauration de test n’a eu lieu. Le tableau de bord vu le 4 décembre affichait le plan Supabase Free, sans sauvegardes automatiques quotidiennes; ce statut de forfait n’a pas été revérifié depuis.
 
 ## Sécurité et archive
 
@@ -50,20 +50,26 @@ Le code React/Vite, Express, scripts, Android et iOS reste dans le dépôt priv�
 
 ## Vérifications observées
 
-Vérifications effectuées le 5 décembre 2026 :
+Vérifications locales effectuées le 5 décembre 2026 :
 
 - `npm run qa:supabase:readonly` : réussi sur `rmmpadzgkuizshobvshl`; certificat TLS vérifié, 11 tables avec RLS, aucun accès de lecture des tables privées pour les rôles publics, rôle `markethub_runtime` sans privilèges d’administration ni contournement RLS, et données applicatives présentes.
 - `npm run qa:production-config` : 20/20 contrôles réussis.
 - `npm run qa:core` : 39/39 parcours backend réussis sur une SQLite temporaire isolée. Ce résultat valide des règles applicatives, pas la capacité de la base Supabase en charge.
 - `npm run build` : compilation web réussie.
 
-Ces vérifications ne démontrent ni hébergement HTTPS public, ni test complet sur téléphone avec la base Supabase, ni test de charge. Le tableau de bord affiche le plan **Free**, qui n’inclut pas les sauvegardes automatiques du projet. La publication publique reste bloquée tant qu’une cible d’hébergement n’est pas configurée, qu’une stratégie de sauvegarde indépendante et vérifiable est en place, que les médias ne sont pas persistés dans un stockage adapté et que les réglages de récupération de mot de passe n’utilisent pas un domaine d’envoi vérifié. Aucun changement de forfait n’a été fait.
+Mise à jour du 14 décembre 2026 : `/api/health` a été testé en production et la vérification Supabase en lecture seule a confirmé les 11 tables, RLS activé, aucun accès de lecture des tables privées pour `anon`/`authenticated`, et un rôle `markethub_runtime` sans privilèges d’administration. Le site web public est donc en ligne; cela ne démontre ni un test complet sur téléphone ni une capacité à grande échelle. Aucun changement de forfait ni export de la base réelle n’a été effectué dans cette passe.
 
 ## Récupération du compte par e-mail
 
-Le parcours actuel envoie un **lien sécurisé à usage unique de 30 minutes**, pas un code numérique. Le code serveur utilise Resend, mais l’environnement local présent ne contient pas de configuration d’envoi (`RESEND_API_KEY`, `RESEND_FROM_EMAIL`) ni d’URL publique (`PUBLIC_APP_URL`). En développement, l’API n’envoie donc aucun courriel et fournit un lien local seulement si l’adresse correspond à un compte de cette base. L’application affiche maintenant un avis explicite au lieu de laisser entendre qu’un e-mail a été envoyé.
+Le parcours actuel envoie un **lien sécurisé à usage unique de 30 minutes**, pas un code numérique. Le code serveur utilise Resend. Le 14 décembre, un contrôle sans compte réel ni envoi d’e-mail sur l’API publique a répondu `503` avec « La récupération par e-mail n’est pas encore configurée. » : les réglages effectifs d’envoi ne sont donc pas complets.
 
-Pour envoyer réellement le lien dans Gmail, il faut une clé Resend et une adresse expéditrice sur un domaine vérifié, configurées uniquement dans le gestionnaire de secrets du serveur HTTPS, avec l’URL publique HTTPS de Rinivo. Aucun envoi Gmail réel n’a pu être testé dans cette session.
+Pour activer l’envoi, il faut un compte Resend, sa clé API, une adresse expéditrice sur un domaine vérifié et l’origine publique HTTPS `https://rinivo.vercel.app`. Configurer ensuite `RESEND_API_KEY`, `RESEND_FROM_EMAIL` et `PUBLIC_APP_URL` dans les secrets Edge Functions du projet Supabase **Rinivo `rmmpadzgkuizshobvshl`**. Ces valeurs restent côté serveur; ne pas les mettre dans `VITE_*`, React, l’APK ou Git. La configuration ne peut pas être terminée sans la clé Resend et le domaine d’envoi vérifié. Après configuration, vérifier l’envoi réel et le lien à usage unique avant le lancement.
+
+## Fiabilité de l’interface et mise en production
+
+L’interface affiche maintenant l’état hors ligne en haut de page et distingue les problèmes de connexion, les limites de requêtes (`429`) et les erreurs serveur (`5xx`). La messagerie n’effectue pas de renvoi automatique : cela évite les doubles messages quand la réponse réseau est perdue.
+
+Surveiller `/api/health` et les journaux de la fonction `rinivo-api` dans Supabase. Avant d’ouvrir à davantage d’utilisateurs, établir une sauvegarde chiffrée dans un stockage indépendant, faire un essai de restauration dans un projet de test, et définir une procédure de vérification régulière. Les scripts existent, mais aucune sauvegarde réelle ou restauration complète n’a encore été vérifiée.
 
 ## API d’inscription et de connexion
 

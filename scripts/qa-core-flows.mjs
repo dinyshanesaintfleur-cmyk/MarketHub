@@ -154,6 +154,43 @@ try {
   });
   check('seller publishes listing', listing.status === 201 && listing.data.product?.title === 'QA Rinivo Item', String(listing.status));
 
+  const orderInput = {
+    productId: listing.data.product.id,
+    quantity: 2,
+    buyerName: 'QA Buyer',
+    buyerEmail: buyer.email,
+    buyerPhone: '+509 3700 0000',
+    buyerCountry: 'Haiti',
+    buyerCity: 'Port-au-Prince',
+    fulfillmentMethod: 'pickup',
+    buyerNote: 'Isolated order flow test',
+  };
+  const createdOrder = await request(buyer, '/api/orders', { method: 'POST', body: orderInput });
+  const order = createdOrder.data.order;
+  check('buyer creates a tracked order with the correct total', createdOrder.status === 201
+    && order?.status === 'pending' && order.quantity === 2 && order.subtotal === 25, String(createdOrder.status));
+  const buyerOrders = await request(buyer, '/api/orders');
+  const sellerOrders = await request(seller, '/api/orders');
+  const outsiderOrders = await request(outsider, '/api/orders');
+  check('buyer and seller can see the order but an unrelated account cannot',
+    buyerOrders.status === 200 && buyerOrders.data.orders?.some((item) => item.id === order.id)
+    && sellerOrders.status === 200 && sellerOrders.data.orders?.some((item) => item.id === order.id)
+    && outsiderOrders.status === 200 && !outsiderOrders.data.orders?.some((item) => item.id === order.id));
+  const buyerCannotConfirm = await request(buyer, `/api/orders/${order.id}/status`, { method: 'POST', body: { status: 'confirmed' } });
+  check('buyer cannot advance the seller’s order status', buyerCannotConfirm.status === 403, String(buyerCannotConfirm.status));
+  let completedOrderStatus = 'pending';
+  for (const status of ['confirmed', 'preparing', 'ready', 'completed']) {
+    const transition = await request(seller, `/api/orders/${order.id}/status`, { method: 'POST', body: { status } });
+    completedOrderStatus = transition.data.order?.status || completedOrderStatus;
+    check(`seller advances order to ${status}`, transition.status === 200 && completedOrderStatus === status, String(transition.status));
+  }
+  const completedOrder = await request(buyer, '/api/orders');
+  check('buyer sees the completed status', completedOrder.data.orders?.some((item) => item.id === order.id && item.status === 'completed'));
+
+  const cancellableOrder = await request(buyer, '/api/orders', { method: 'POST', body: { ...orderInput, buyerNote: 'QA cancellation path' } });
+  const cancelledOrder = await request(buyer, `/api/orders/${cancellableOrder.data.order?.id}/status`, { method: 'POST', body: { status: 'cancelled' } });
+  check('buyer can cancel a pending order', cancellableOrder.status === 201 && cancelledOrder.status === 200 && cancelledOrder.data.order?.status === 'cancelled', String(cancelledOrder.status));
+
   const search = await request(buyer, `/api/search?q=${encodeURIComponent('QA Rinivo Item')}`);
   check('product search finds the listing', search.status === 200 && search.data.products?.some((product) => product.id === listing.data.product.id));
 
