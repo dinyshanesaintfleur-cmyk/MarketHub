@@ -1193,7 +1193,11 @@ app.get('/api/conversations', requireAuth, async (req, res) => {
     (SELECT m.auth_tag FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS latest_tag,
     (SELECT m.created_at FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS latest_at
     FROM conversations c JOIN users a ON a.id=c.participant_a JOIN users b ON b.id=c.participant_b
-    WHERE c.participant_a=? OR c.participant_b=? ORDER BY COALESCE(latest_at,c.created_at) DESC`).all(req.user.id, req.user.id, req.user.id, req.user.id, req.user.id));
+    WHERE c.participant_a=? OR c.participant_b=?
+    ORDER BY COALESCE(
+      (SELECT m.created_at FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1),
+      c.created_at
+    ) DESC`).all(req.user.id, req.user.id, req.user.id, req.user.id, req.user.id));
   const conversations = rows.map((row) => ({
     id: row.id,
     otherUser: { id: row.other_id, displayName: row.other_name, lastSeenAt: row.other_last_seen || null },
