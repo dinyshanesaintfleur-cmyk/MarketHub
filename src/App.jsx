@@ -112,8 +112,7 @@ async function api(path, options = {}) {
   const method = options.method || 'GET';
   const headers = supabasePublishableKey ? { apikey: supabasePublishableKey } : {};
   if (method !== 'GET') {
-    // Keep the header accepted by the currently deployed Edge route until the Rinivo route is live.
-    headers['X-Markethub-Request'] = '1';
+    headers['X-Rinivo-Request'] = '1';
     if (options.body !== undefined) headers['Content-Type'] = 'application/json';
   }
   let response;
@@ -126,12 +125,18 @@ async function api(path, options = {}) {
     });
   } catch (error) {
     if (error instanceof TypeError || error?.message === 'Failed to fetch') {
-      throw new Error('Impossible de joindre le serveur Rinivo. Vérifie que son API est en ligne et que son adresse est configurée.');
+      throw new Error(globalThis.navigator?.onLine === false
+        ? 'Tu es hors ligne. Reconnecte-toi avant de réessayer.'
+        : 'Impossible de joindre le serveur Rinivo. Vérifie ta connexion puis réessaie.');
     }
     throw error;
   }
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || 'La demande n’a pas abouti.');
+  if (!response.ok) {
+    if (response.status === 429) throw new Error('Trop d’actions en peu de temps. Réessaie dans quelques minutes.');
+    if (response.status >= 500 && !data.error) throw new Error('Le serveur Rinivo rencontre un problème temporaire. Réessaie dans quelques instants.');
+    throw new Error(data.error || 'La demande n’a pas abouti.');
+  }
   return data;
 }
 
@@ -187,6 +192,7 @@ export default function App() {
   const [following, setFollowing] = useState([]);
   const [apiReady, setApiReady] = useState(false);
   const [apiError, setApiError] = useState('');
+  const [networkOnline, setNetworkOnline] = useState(() => globalThis.navigator?.onLine !== false);
   const [category, setCategory] = useState('Tout voir');
   const [query, setQuery] = useState('');
   const [globalSearch, setGlobalSearch] = useState('');
@@ -250,6 +256,17 @@ export default function App() {
   const [feedRefresh, setFeedRefresh] = useState(0);
   const [photoPreview, setPhotoPreview] = useState('');
   const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    const handleOnline = () => setNetworkOnline(true);
+    const handleOffline = () => setNetworkOnline(false);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -1126,7 +1143,8 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <header className="site-header">
+      {!networkOnline && <div className="network-banner" role="status">{t('Tu es hors ligne. Reconnecte-toi avant de réessayer.')}</div>}
+      <header className={`site-header${networkOnline ? '' : ' is-offline'}`}>
         <button
           ref={menuToggleRef}
           className="icon-button menu-toggle"
