@@ -212,6 +212,13 @@ try {
   const servedPhoto = await fetch(new URL(photoPost.data.post.image, origin), { signal: AbortSignal.timeout(8000) });
   const servedPhotoBytes = await servedPhoto.arrayBuffer();
   check('published photo is served from isolated upload storage', servedPhoto.status === 200 && servedPhoto.headers.get('content-type')?.includes('image/png') && servedPhotoBytes.byteLength === 111, String(servedPhoto.status));
+  const anonymousDeletePhoto = await request(null, `/api/posts/${photoPost.data.post.id}`, { method: 'DELETE' });
+  const foreignDeletePhoto = await request(buyer, `/api/posts/${photoPost.data.post.id}`, { method: 'DELETE' });
+  check('anonymous and other accounts cannot delete a photo post', anonymousDeletePhoto.status === 401 && foreignDeletePhoto.status === 404, `${anonymousDeletePhoto.status}/${foreignDeletePhoto.status}`);
+  const deletedPhoto = await request(seller, `/api/posts/${photoPost.data.post.id}`, { method: 'DELETE' });
+  const deletedPhotoFeed = await request(buyer, '/api/feed');
+  const deletedPhotoFile = await fetch(new URL(photoPost.data.post.image, origin), { signal: AbortSignal.timeout(8000) });
+  check('owner can delete their photo post and uploaded file', deletedPhoto.status === 200 && !deletedPhotoFeed.data.posts?.some((item) => item.id === photoPost.data.post.id) && deletedPhotoFile.status === 404, `${deletedPhoto.status}/${deletedPhotoFile.status}`);
   const story = await request(seller, '/api/stories', {
     method: 'POST', body: { caption: 'QA 24-hour story', imageDataUrl: qaImageDataUrl },
   });
@@ -223,6 +230,12 @@ try {
   storyDb.close();
   const storiesAfterExpiry = await request(null, '/api/stories');
   check('expired stories disappear from the public feed', !storiesAfterExpiry.data.stories?.some((item) => item.id === story.data.story.id));
+  const anonymousDeleteStory = await request(null, `/api/stories/${story.data.story.id}`, { method: 'DELETE' });
+  const foreignDeleteStory = await request(buyer, `/api/stories/${story.data.story.id}`, { method: 'DELETE' });
+  check('anonymous and other accounts cannot delete a story', anonymousDeleteStory.status === 401 && foreignDeleteStory.status === 404, `${anonymousDeleteStory.status}/${foreignDeleteStory.status}`);
+  const deletedStory = await request(seller, `/api/stories/${story.data.story.id}`, { method: 'DELETE' });
+  const deletedStoryFile = await fetch(new URL(story.data.story.image, origin), { signal: AbortSignal.timeout(8000) });
+  check('owner can delete their story and uploaded file', deletedStory.status === 200 && deletedStoryFile.status === 404, `${deletedStory.status}/${deletedStoryFile.status}`);
   const videoPost = await request(seller, '/api/posts', {
     method: 'POST', body: { caption: 'QA 1-second MP4', videoDataUrl: qaVideoDataUrl },
   });

@@ -978,6 +978,15 @@ app.delete('/api/posts/:postId', requireAuth, async (req, res) => {
   res.json({ deleted: true });
 });
 
+app.delete('/api/stories/:storyId', requireAuth, async (req, res) => {
+  const story = await db.prepare('SELECT id,user_id,image_url FROM stories WHERE id=?').get(req.params.storyId);
+  if (!story || story.user_id !== req.user.id) return res.status(404).json({ error: 'Story introuvable.' });
+  const deleted = await db.prepare('DELETE FROM stories WHERE id=? AND user_id=?').run(story.id, req.user.id);
+  if (!deleted.changes) return res.status(404).json({ error: 'Story introuvable.' });
+  removeLocalUpload(story.image_url);
+  res.json({ deleted: true });
+});
+
 app.post('/api/posts/:postId/like', requireAuth, async (req, res) => {
   if (!(await db.prepare('SELECT 1 FROM posts WHERE id=?').get(req.params.postId))) return res.status(404).json({ error: 'Publication introuvable.' });
   (await db.prepare('INSERT OR IGNORE INTO post_likes(post_id,user_id,created_at) VALUES(?,?,?)')

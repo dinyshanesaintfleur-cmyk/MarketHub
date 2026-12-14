@@ -1001,16 +1001,17 @@ async function signedMediaUrl(value: string | null | undefined) {
   return (await signedMediaUrls([value]))[0];
 }
 
-async function removeStoredPostMedia(value: unknown, userId: string) {
+async function removeStoredMedia(value: unknown, userId: string, collection: "posts" | "stories") {
   if (typeof value !== "string" || !value) return;
   const objectPath = value.replace(/^\/+/, "");
   // Media served from the previous server's local disk is not in Supabase Storage.
   if (objectPath.startsWith("uploads/")) return;
   const segments = objectPath.split("/");
+  const extensions = collection === "posts" ? "jpg|png|webp|mp4" : "jpg|png|webp";
   if (
     segments.length !== 3 || segments[0] !== userId ||
-    segments[1] !== "posts" ||
-    !/^[a-f0-9-]{36}\.(?:jpg|png|webp|mp4)$/i.test(segments[2])
+    segments[1] !== collection ||
+    !(new RegExp(`^[a-f0-9-]{36}\\.(?:${extensions})$`, "i")).test(segments[2])
   ) throw new Error("Le chemin du média Rinivo est invalide.");
 
   const response = await fetch(
@@ -1249,9 +1250,30 @@ app.delete("/api/posts/:postId", requireAuth, async (req, res) => {
     return res.status(404).json({ error: "Publication introuvable." });
   }
   try {
-    await removeStoredPostMedia(post.image_url, req.user.id);
+    await removeStoredMedia(post.image_url, req.user.id, "posts");
   } catch {
     console.error("Rinivo post was deleted but its media cleanup needs follow-up.");
+  }
+  res.json({ deleted: true });
+});
+
+app.delete("/api/stories/:storyId", requireAuth, async (req, res) => {
+  const story = await db.prepare(
+    "SELECT id,user_id,image_url FROM stories WHERE id=?",
+  ).get(req.params.storyId);
+  if (!story || story.user_id !== req.user.id) {
+    return res.status(404).json({ error: "Story introuvable." });
+  }
+  const deleted = await db.prepare(
+    "DELETE FROM stories WHERE id=? AND user_id=?",
+  ).run(story.id, req.user.id);
+  if (!deleted.changes) {
+    return res.status(404).json({ error: "Story introuvable." });
+  }
+  try {
+    await removeStoredMedia(story.image_url, req.user.id, "stories");
+  } catch {
+    console.error("Rinivo story was deleted but its media cleanup needs follow-up.");
   }
   res.json({ deleted: true });
 });
