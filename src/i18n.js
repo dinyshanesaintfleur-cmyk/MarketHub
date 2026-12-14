@@ -345,6 +345,7 @@ const entries = [
   ['Commande introuvable.', 'Order not found.', '未找到订单。'],
   ['Cette commande ne peut pas être modifiée par ce compte.', 'This account cannot update this order.', '此账户无法修改此订单。'],
   ['Commande enregistrée.', 'Order saved.', '订单已保存。'],
+  ['Mise à jour...', 'Updating...', '正在更新...'],
   ['Mode de remise', 'Handoff method', '交付方式'],
   ['par article', 'per item', '每件'],
   ["La commande n'a pas pu être enregistrée. Réessaie.", 'The order could not be saved. Try again.', '订单无法保存，请重试。'],
