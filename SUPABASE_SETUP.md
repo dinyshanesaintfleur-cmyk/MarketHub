@@ -4,7 +4,7 @@
 
 Le tableau de bord Supabase ouvert sur l’ordinateur affiche l’organisation `dinyshanesaintfleur-cmyk` et le projet **Rinivo**, référence `rmmpadzgkuizshobvshl`. C’est la cible demandée par l’utilisateur. Le `.env` local vise également cette référence.
 
-Le schéma et les données de Rinivo sont déjà présents dans ce projet. Le contrôle du 4 décembre 2026 a confirmé les 11 tables, RLS, le rôle privé `markethub_runtime`, et les migrations `20261202140000`, `20261202150000`, `20261204134542` et `20261204162529`. Il a aussi compté 13 utilisateurs, 6 produits, 6 publications, 4 stories, 2 conversations, 2 messages, 6 commentaires et 8 réactions. **Ne lance pas les scripts d’installation sur cette base existante : cela pourrait rejouer le schéma ou perturber l’historique.**
+Le schéma et les données de Rinivo sont déjà présents dans ce projet. Le contrôle du 4 décembre 2026 a confirmé 11 tables, RLS, le rôle privé `markethub_runtime`, et les migrations existantes. La migration `20261214190000_rinivo_product_favorites` a ensuite ajouté la table `product_favorites`; le schéma compte maintenant 12 tables avec RLS. **Ne lance pas les scripts d’installation sur cette base existante : cela pourrait rejouer le schéma ou perturber l’historique.**
 
 ## Scripts SQL fournis
 

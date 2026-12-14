@@ -52,12 +52,12 @@ Le code React/Vite, Express, scripts, Android et iOS reste dans le dépôt priv�
 
 Vérifications locales effectuées le 5 décembre 2026 :
 
-- `npm run qa:supabase:readonly` : réussi sur `rmmpadzgkuizshobvshl`; certificat TLS vérifié, 11 tables avec RLS, aucun accès de lecture des tables privées pour les rôles publics, rôle `markethub_runtime` sans privilèges d’administration ni contournement RLS, et données applicatives présentes.
+- `npm run qa:supabase:readonly` : réussi sur `rmmpadzgkuizshobvshl`; certificat TLS vérifié, 12 tables avec RLS, aucun accès de lecture des tables privées pour les rôles publics, rôle `markethub_runtime` sans privilèges d’administration ni contournement RLS, et données applicatives présentes.
 - `npm run qa:production-config` : 20/20 contrôles réussis.
 - `npm run qa:core` : 39/39 parcours backend réussis sur une SQLite temporaire isolée. Ce résultat valide des règles applicatives, pas la capacité de la base Supabase en charge.
 - `npm run build` : compilation web réussie.
 
-Mise à jour du 14 décembre 2026 : `/api/health` a été testé en production et la vérification Supabase en lecture seule a confirmé les 11 tables, RLS activé, aucun accès de lecture des tables privées pour `anon`/`authenticated`, et un rôle `markethub_runtime` sans privilèges d’administration. Le site web public est donc en ligne; cela ne démontre ni un test complet sur téléphone ni une capacité à grande échelle. Aucun changement de forfait ni export de la base réelle n’a été effectué dans cette passe.
+Mise à jour du 14 décembre 2026 : `/api/health` a été testé en production et la vérification Supabase en lecture seule a confirmé les 12 tables, dont `product_favorites`, RLS activé, aucun accès de lecture des tables privées pour `anon`/`authenticated`, et un rôle `markethub_runtime` sans privilèges d’administration. Le site web public est donc en ligne; cela ne démontre ni un test complet sur téléphone ni une capacité à grande échelle. Aucun changement de forfait ni export de la base réelle n’a été effectué dans cette passe.
 
 ## Récupération du compte par e-mail
 

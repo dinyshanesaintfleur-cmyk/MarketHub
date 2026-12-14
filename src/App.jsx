@@ -102,6 +102,27 @@ const defaultPrivacySettings = { discoverable: true, showCountry: true, messageP
 const apiBase = (import.meta.env.DEV ? '' : import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
 const supabasePublishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || '';
 
+function storedFavorites() {
+  try {
+    const current = localStorage.getItem(favoritesKey);
+    const previous = current === null ? localStorage.getItem(legacyFavoritesKey) : null;
+    const parsed = JSON.parse(current ?? previous ?? '[]');
+    if (Array.isArray(parsed)) return [...new Set(parsed.filter((id) => typeof id === 'string' && id.length > 0))].slice(0, 300);
+  } catch { /* Continue with an empty local favorites list. */ }
+  return [];
+}
+
+function clearStoredFavorites() {
+  try {
+    localStorage.removeItem(favoritesKey);
+    localStorage.removeItem(legacyFavoritesKey);
+  } catch { /* The account copy remains authoritative after a successful sync. */ }
+}
+
+async function syncFavoritesToAccount(productIds) {
+  return api('/favorites', { method: 'PUT', body: { productIds } });
+}
+
 async function api(path, options = {}) {
   if (Capacitor.isNativePlatform() && !apiBase) {
     throw new Error('L’adresse du serveur Rinivo n’est pas configurée dans cette version.');
@@ -179,15 +200,7 @@ export default function App() {
   });
   const [themeSyncError, setThemeSyncError] = useState('');
   const [products, setProducts] = useState(sampleProducts);
-  const [favorites, setFavorites] = useState(() => {
-    try {
-      const current = localStorage.getItem(favoritesKey);
-      const previous = current === null ? localStorage.getItem(legacyFavoritesKey) : null;
-      const saved = current ?? previous ?? '[]';
-      if (current === null && previous !== null) localStorage.setItem(favoritesKey, previous);
-      return JSON.parse(saved);
-    } catch { return []; }
-  });
+  const [favorites, setFavorites] = useState(storedFavorites);
   const [user, setUser] = useState(null);
   const [following, setFollowing] = useState([]);
   const [apiReady, setApiReady] = useState(false);
@@ -311,12 +324,21 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    const sessionLoad = api('/session').then((session) => {
+    const sessionLoad = api('/session').then(async (session) => {
       if (!active) return;
       setUser(session.user || null);
       setFollowing(session.following || []);
       setPrivacySettings(session.settings || defaultPrivacySettings);
-      if (session.user) setTheme(session.settings?.theme === 'blue' ? 'blue' : 'classic');
+      if (session.user) {
+        setTheme(session.settings?.theme === 'blue' ? 'blue' : 'classic');
+        try {
+          const synced = await syncFavoritesToAccount(storedFavorites());
+          clearStoredFavorites();
+          if (active) setFavorites(synced.favorites || []);
+        } catch {
+          if (active) setFavorites(session.favorites || []);
+        }
+      }
     }).catch(() => {
       if (active) setApiError('La session n’a pas pu être vérifiée. Réessaie en touchant ton profil.');
     });
@@ -428,10 +450,22 @@ export default function App() {
       && (!showFollowing || following.includes(product.sellerId));
   }), [products, category, query, country, showFavorites, favorites, showFollowing, following]);
 
-  function toggleFavorite(id) {
+  async function toggleFavorite(id) {
+    const isFavorite = favorites.includes(id);
+    if (user?.id) {
+      try {
+        await api(`/favorites/${encodeURIComponent(id)}`, { method: isFavorite ? 'DELETE' : 'POST' });
+      } catch (error) {
+        setNotice(error.message || 'Le favori n’a pas pu être mis à jour.');
+        window.setTimeout(() => setNotice(''), 3500);
+        return;
+      }
+    }
     const next = favorites.includes(id) ? favorites.filter((item) => item !== id) : [...favorites, id];
     setFavorites(next);
-    try { localStorage.setItem(favoritesKey, JSON.stringify(next)); } catch { /* Favorites remain in this session. */ }
+    if (!user?.id) {
+      try { localStorage.setItem(favoritesKey, JSON.stringify(next)); } catch { /* Favorites remain in this session. */ }
+    }
   }
 
   function requireAccount(mode = 'login', intent = null) {
@@ -459,12 +493,13 @@ export default function App() {
   }
 
   async function requireSignedInSession(intent) {
-    if (user) return { user, following, settings: privacySettings };
+    if (user) return { user, following, favorites, settings: privacySettings };
     try {
       const session = await api('/session');
       if (session.user) {
         setUser(session.user);
         setFollowing(session.following || []);
+        setFavorites(session.favorites || []);
         setPrivacySettings(session.settings || defaultPrivacySettings);
         setTheme(session.settings?.theme === 'blue' ? 'blue' : 'classic');
         return session;
@@ -680,8 +715,15 @@ export default function App() {
     }
     try {
       const result = await api(authMode === 'register' ? '/register' : '/login', { method: 'POST', body });
+      let accountFavorites = result.favorites || [];
+      try {
+        const synced = await syncFavoritesToAccount(storedFavorites());
+        accountFavorites = synced.favorites || accountFavorites;
+        clearStoredFavorites();
+      } catch { /* Keep account access available if favorites cannot sync yet. */ }
       setUser(result.user);
       setFollowing(result.following || []);
+      setFavorites(accountFavorites);
       setPrivacySettings(result.settings || defaultPrivacySettings);
       setTheme(result.settings?.theme === 'blue' ? 'blue' : 'classic');
       setThemeSyncError('');
@@ -710,6 +752,7 @@ export default function App() {
     try { await api('/logout', { method: 'POST' }); } catch { /* Clear the local view even if the API is unavailable. */ }
     setUser(null);
     setFollowing([]);
+    setFavorites(storedFavorites());
     setPrivacySettings(defaultPrivacySettings);
     setSettingsOpen(false);
     setMessagesOpen(false);

@@ -154,6 +154,23 @@ try {
   });
   check('seller publishes listing', listing.status === 201 && listing.data.product?.title === 'QA Rinivo Item', String(listing.status));
 
+  const anonymousFavorites = await request(null, '/api/favorites');
+  const syncedFavorites = await request(buyer, '/api/favorites', {
+    method: 'PUT', body: { productIds: [listing.data.product.id, 'not-a-product'] },
+  });
+  const sellerFavorites = await request(seller, '/api/favorites');
+  check('favorites require sign-in and sync only valid product IDs', anonymousFavorites.status === 401
+    && syncedFavorites.status === 200 && syncedFavorites.data.favorites?.includes(listing.data.product.id)
+    && !syncedFavorites.data.favorites?.includes('not-a-product')
+    && sellerFavorites.status === 200 && sellerFavorites.data.favorites?.length === 0);
+  const savedFavorite = await request(buyer, `/api/favorites/${listing.data.product.id}`, { method: 'POST' });
+  const favoritesOnSignIn = await request(buyer, '/api/session');
+  const removedFavorite = await request(buyer, `/api/favorites/${listing.data.product.id}`, { method: 'DELETE' });
+  const favoritesAfterRemoval = await request(buyer, '/api/favorites');
+  check('favorite add, session restore, and remove work', savedFavorite.status === 200
+    && favoritesOnSignIn.data.favorites?.includes(listing.data.product.id)
+    && removedFavorite.status === 200 && !favoritesAfterRemoval.data.favorites?.includes(listing.data.product.id));
+
   const orderInput = {
     productId: listing.data.product.id,
     quantity: 2,
