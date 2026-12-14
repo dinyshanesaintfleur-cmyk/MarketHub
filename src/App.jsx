@@ -248,6 +248,7 @@ export default function App() {
   const [orders, setOrders] = useState([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [ordersError, setOrdersError] = useState('');
+  const [orderUpdatingId, setOrderUpdatingId] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const menuPanelRef = useRef(null);
   const menuToggleRef = useRef(null);
@@ -829,12 +830,16 @@ export default function App() {
   }
 
   async function updateOrderStatus(order, status) {
+    if (!order?.id || orderUpdatingId) return;
+    setOrderUpdatingId(order.id);
     setOrdersError('');
     try {
       const result = await api(`/orders/${encodeURIComponent(order.id)}/status`, { method: 'POST', body: { status } });
       setOrders((current) => current.map((item) => item.id === order.id ? { ...item, status: result.order.status, updatedAt: result.order.updatedAt } : item));
     } catch (error) {
       setOrdersError(error.message || t('Cette commande ne peut pas être modifiée par ce compte.'));
+    } finally {
+      setOrderUpdatingId('');
     }
   }
 
@@ -1511,7 +1516,7 @@ export default function App() {
       )}
       {ordersOpen && user && (
         <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setOrdersOpen(false); }}>
-          <section className="sell-modal orders-modal" role="dialog" aria-modal="true" aria-labelledby="orders-title">
+          <section className="sell-modal orders-modal" role="dialog" aria-modal="true" aria-labelledby="orders-title" aria-busy={Boolean(orderUpdatingId)}>
             <div className="modal-heading"><div><div className="section-kicker">RINIVO</div><h2 id="orders-title">{t("Mes commandes")}</h2></div><button className="icon-button" aria-label={t("Fermer")} onClick={() => setOrdersOpen(false)}><X size={21} /></button></div>
             <p className="modal-intro">{t("Les nouvelles commandes des clients et tes demandes d’achat apparaîtront ici.")}</p>
             <div className="orders-toolbar"><button className="button button-outline" type="button" onClick={exportOrdersCsv} disabled={!orders.length}><Download size={15} />{t("Exporter les commandes (CSV)")}</button></div>
@@ -1535,9 +1540,9 @@ export default function App() {
                       {order.buyerNote && <span className="order-address">{t("Note : ")}{order.buyerNote}</span>}
                     </div>
                     {(isSale && nextSellerAction || !isSale && order.buyerId === user.id && order.status === 'pending') && <div className="order-actions">
-                      {isSale && nextSellerAction && <button className="button button-dark" type="button" onClick={() => void updateOrderStatus(order, nextSellerAction[0])}>{t(nextSellerAction[1])}</button>}
-                      {isSale && ['pending', 'confirmed', 'preparing'].includes(order.status) && <button className="button button-outline order-reject" type="button" onClick={() => void updateOrderStatus(order, 'rejected')}>{t("Refuser la commande")}</button>}
-                      {!isSale && order.buyerId === user.id && order.status === 'pending' && <button className="button button-outline order-reject" type="button" onClick={() => void updateOrderStatus(order, 'cancelled')}>{t("Annuler ma demande")}</button>}
+                      {isSale && nextSellerAction && <button className="button button-dark" type="button" disabled={Boolean(orderUpdatingId)} onClick={() => void updateOrderStatus(order, nextSellerAction[0])}>{orderUpdatingId === order.id ? t("Mise à jour...") : t(nextSellerAction[1])}</button>}
+                      {isSale && ['pending', 'confirmed', 'preparing'].includes(order.status) && <button className="button button-outline order-reject" type="button" disabled={Boolean(orderUpdatingId)} onClick={() => void updateOrderStatus(order, 'rejected')}>{orderUpdatingId === order.id ? t("Mise à jour...") : t("Refuser la commande")}</button>}
+                      {!isSale && order.buyerId === user.id && order.status === 'pending' && <button className="button button-outline order-reject" type="button" disabled={Boolean(orderUpdatingId)} onClick={() => void updateOrderStatus(order, 'cancelled')}>{orderUpdatingId === order.id ? t("Mise à jour...") : t("Annuler ma demande")}</button>}
                     </div>}
                   </article>;
                 })}
