@@ -70,6 +70,7 @@ export default function SocialFeed({ api, user, following = [], onRequireAccount
   const [composerError, setComposerError] = useState('');
   const [busy, setBusy] = useState(false);
   const [deletingPostId, setDeletingPostId] = useState('');
+  const [deletingStoryId, setDeletingStoryId] = useState('');
   const [notice, setNotice] = useState('');
 
   async function deletePost(post) {
@@ -86,6 +87,23 @@ export default function SocialFeed({ api, user, following = [], onRequireAccount
       setNotice(error.message || 'La publication n’a pas pu être supprimée.');
     } finally {
       setDeletingPostId('');
+    }
+  }
+
+  async function deleteStory(story) {
+    if (!user || story.userId !== user.id || deletingStoryId) return;
+    if (!window.confirm(t("Supprimer cette story ?"))) return;
+    setDeletingStoryId(story.id);
+    try {
+      await api(`/stories/${encodeURIComponent(story.id)}`, { method: 'DELETE' });
+      setStories((current) => current.filter((item) => item.id !== story.id));
+      setSelectedStory((current) => current?.id === story.id ? null : current);
+      setNotice(t("Story supprimée."));
+      window.setTimeout(() => setNotice(''), 3000);
+    } catch (error) {
+      setNotice(error.message || 'La story n’a pas pu être supprimée.');
+    } finally {
+      setDeletingStoryId('');
     }
   }
 
@@ -375,7 +393,7 @@ export default function SocialFeed({ api, user, following = [], onRequireAccount
           {!loading && !visiblePosts.length && <div className="feed-empty"><div className="empty-icon"><Sparkles size={24} /></div><h3>{selectedProfile ? t("Pas encore de publication") : activeFilter === 'Abonnements' ? t("Ton fil commence ici") : t("Le fil se prépare")}</h3><p>{selectedProfile ? t("Cette boutique partagera bientôt ses nouveautés.") : t("Suis des personnes pour voir leurs publications et leurs idées.")}</p><button className="button button-dark" onClick={selectedProfile ? () => setSelectedProfile(null) : onMarket}>{selectedProfile ? t("Retour au fil") : t("Découvrir le marché")}{t(" ")}<ArrowRight size={15} /></button></div>}
 
           {visiblePosts.map((post) => <article className="social-post" id={`post-${post.id}`} key={post.id}>
-            <header className="post-header"><button className="post-author-avatar" onClick={() => void openProfile({ id: post.userId, displayName: post.author, country: post.country })}>{post.author.slice(0, 1)}</button><div className="post-author-copy"><button className="post-author-name" onClick={() => void openProfile({ id: post.userId, displayName: post.author, country: post.country })}>{post.author}</button><span>{post.country ? `${t(post.country)} · ` : ''}{timeAgo(post.createdAt, language)}</span></div>{post.userId === user?.id && post.mediaType === 'video' && <div className="post-header-actions"><button className="post-delete" aria-label={t("Supprimer ma publication")} title={t("Supprimer ma publication")} disabled={deletingPostId === post.id} onClick={() => void deletePost(post)}><Trash2 size={16} />{t(deletingPostId === post.id ? "Suppression…" : "Supprimer")}</button></div>}{post.userId !== user?.id && <div className="post-header-actions"><button className="post-follow" onClick={() => onFollow?.({ sellerId: post.userId, seller: post.author })}>{following.includes(post.userId) ? t("Suivi") : t("Suivre")}</button>{user && following.includes(post.userId) && <button className="post-message" onClick={() => onMessageUser?.({ id: post.userId, displayName: post.author })}><MessageCircle size={13} />{t(" Écrire")}</button>}</div>}</header>
+            <header className="post-header"><button className="post-author-avatar" onClick={() => void openProfile({ id: post.userId, displayName: post.author, country: post.country })}>{post.author.slice(0, 1)}</button><div className="post-author-copy"><button className="post-author-name" onClick={() => void openProfile({ id: post.userId, displayName: post.author, country: post.country })}>{post.author}</button><span>{post.country ? `${t(post.country)} · ` : ''}{timeAgo(post.createdAt, language)}</span></div>{post.userId === user?.id && <div className="post-header-actions"><button className="post-delete" aria-label={t("Supprimer ma publication")} title={t("Supprimer ma publication")} disabled={deletingPostId === post.id} onClick={() => void deletePost(post)}><Trash2 size={16} />{t(deletingPostId === post.id ? "Suppression…" : "Supprimer")}</button></div>}{post.userId !== user?.id && <div className="post-header-actions"><button className="post-follow" onClick={() => onFollow?.({ sellerId: post.userId, seller: post.author })}>{following.includes(post.userId) ? t("Suivi") : t("Suivre")}</button>{user && following.includes(post.userId) && <button className="post-message" onClick={() => onMessageUser?.({ id: post.userId, displayName: post.author })}><MessageCircle size={13} />{t(" Écrire")}</button>}</div>}</header>
             {post.caption && <p className="post-caption">{post.caption}</p>}
             {post.image && (post.mediaType === 'video' || /\.mp4(?:$|[?#])/i.test(post.image))
               ? <video className="post-video" src={imageSource(post.image)} controls preload="metadata" playsInline aria-label={`${t('Vidéo publiée par')} ${post.author}`} />
@@ -414,7 +432,7 @@ export default function SocialFeed({ api, user, following = [], onRequireAccount
         </aside>
       </div>
 
-      {selectedStory && <div className="story-viewer-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedStory(null); }}><section className="story-viewer" role="dialog" aria-modal="true" aria-label={`${t('Story de')} ${selectedStory.author}`}><img src={imageSource(selectedStory.image)} alt="" /><div className="story-viewer-shade" /><div className="story-progress"><span /></div><div className="story-viewer-head"><span className="story-avatar-ring"><span>{selectedStory.author.slice(0, 1)}</span></span><strong>{selectedStory.author}</strong><small>{selectedStory.createdAt ? timeAgo(selectedStory.createdAt, language) : t("À la une")}</small><button aria-label={t("Fermer la story")} onClick={() => setSelectedStory(null)}><X size={21} /></button></div><div className="story-viewer-caption">{selectedStory.caption || t("À découvrir sur Rinivo")}</div></section></div>}
+      {selectedStory && <div className="story-viewer-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedStory(null); }}><section className="story-viewer" role="dialog" aria-modal="true" aria-label={`${t('Story de')} ${selectedStory.author}`}><img src={imageSource(selectedStory.image)} alt="" /><div className="story-viewer-shade" /><div className="story-progress"><span /></div><div className="story-viewer-head"><span className="story-avatar-ring"><span>{selectedStory.author.slice(0, 1)}</span></span><strong>{selectedStory.author}</strong><small>{selectedStory.createdAt ? timeAgo(selectedStory.createdAt, language) : t("À la une")}</small>{selectedStory.expiresAt && selectedStory.userId === user?.id && <button aria-label={t("Supprimer ma story")} title={t("Supprimer ma story")} disabled={deletingStoryId === selectedStory.id} onClick={() => void deleteStory(selectedStory)}><Trash2 size={19} /></button>}<button aria-label={t("Fermer la story")} onClick={() => setSelectedStory(null)}><X size={21} /></button></div><div className="story-viewer-caption">{selectedStory.caption || t("À découvrir sur Rinivo")}</div></section></div>}
 
       {(postOpen || storyOpen) && (
         <div className="modal-backdrop" role="presentation" onMouseDown={(event) => {
