@@ -11,7 +11,12 @@ const MAX_VIDEO_SECONDS = 120;
 
 function imageSource(image) {
   if (!image) return '';
-  return image.startsWith('http') ? image : `${apiBase}${image}`;
+  if (image.startsWith('http')) return image;
+  const normalizedPath = image.startsWith('/') ? image : `/${image}`;
+  if (normalizedPath === '/uploads/markethub-sneaker-promo-18s.mp4') {
+    return `${window.location.origin}/uploads/rinivo-sneaker-promo-18s.mp4`;
+  }
+  return `${apiBase}${image}`;
 }
 
 function timeAgo(value, language) {
@@ -43,6 +48,26 @@ function photoToDataUrl(file) {
     reader.onerror = reject;
     reader.readAsDataURL(file);
   });
+}
+
+function PostMedia({ post, t, onOpenImage }) {
+  const [failed, setFailed] = useState(false);
+  const isVideo = post.mediaType === 'video' || /\.mp4(?:$|[?#])/i.test(post.image || '');
+
+  if (!post.image || failed) {
+    return <div className="post-media-unavailable" role="status">
+      {isVideo && <Video size={22} aria-hidden="true" />}
+      <span>{t(isVideo ? 'Cette vidéo n’est plus accessible pour le moment.' : 'Cette image n’est plus accessible pour le moment.')}</span>
+    </div>;
+  }
+
+  if (isVideo) {
+    return <video className="post-video" src={imageSource(post.image)} controls preload="metadata" playsInline aria-label={`${t('Vidéo publiée par')} ${post.author}`} onError={() => setFailed(true)} />;
+  }
+
+  return <button className="post-image-button" aria-label={`${t('Ouvrir la photo de')} ${post.author}`} onClick={onOpenImage}>
+    <img src={imageSource(post.image)} alt={`Publication de ${post.author}`} loading="lazy" onError={() => setFailed(true)} />
+  </button>;
 }
 
 export default function SocialFeed({ api, user, following = [], onRequireAccount, onOpenProfile, onChangeAccountType, onOpenSettings, onFollow, onMessageUser, onMarket, onMessages, actionIntent, onActionHandled, refreshKey = 0, language, t }) {
@@ -395,9 +420,7 @@ export default function SocialFeed({ api, user, following = [], onRequireAccount
           {visiblePosts.map((post) => <article className="social-post" id={`post-${post.id}`} key={post.id}>
             <header className="post-header"><button className="post-author-avatar" onClick={() => void openProfile({ id: post.userId, displayName: post.author, country: post.country })}>{post.author.slice(0, 1)}</button><div className="post-author-copy"><button className="post-author-name" onClick={() => void openProfile({ id: post.userId, displayName: post.author, country: post.country })}>{post.author}</button><span>{post.country ? `${t(post.country)} · ` : ''}{timeAgo(post.createdAt, language)}</span></div>{post.userId === user?.id && <div className="post-header-actions"><button className="post-delete" aria-label={t("Supprimer ma publication")} title={t("Supprimer ma publication")} disabled={deletingPostId === post.id} onClick={() => void deletePost(post)}><Trash2 size={16} />{t(deletingPostId === post.id ? "Suppression…" : "Supprimer")}</button></div>}{post.userId !== user?.id && <div className="post-header-actions"><button className="post-follow" onClick={() => onFollow?.({ sellerId: post.userId, seller: post.author })}>{following.includes(post.userId) ? t("Suivi") : t("Suivre")}</button>{user && following.includes(post.userId) && <button className="post-message" onClick={() => onMessageUser?.({ id: post.userId, displayName: post.author })}><MessageCircle size={13} />{t(" Écrire")}</button>}</div>}</header>
             {post.caption && <p className="post-caption">{post.caption}</p>}
-            {post.image && (post.mediaType === 'video' || /\.mp4(?:$|[?#])/i.test(post.image))
-              ? <video className="post-video" src={imageSource(post.image)} controls preload="metadata" playsInline aria-label={`${t('Vidéo publiée par')} ${post.author}`} />
-              : post.image && <button className="post-image-button" aria-label={`${t('Ouvrir la photo de')} ${post.author}`} onClick={() => setSelectedStory({ ...post, author: post.author, image: post.image })}><img src={imageSource(post.image)} alt={`Publication de ${post.author}`} loading="lazy" /></button>}
+            {(post.image || post.mediaType === 'video') && <PostMedia post={post} t={t} onOpenImage={() => setSelectedStory({ ...post, author: post.author, image: post.image })} />}
             <div className="post-stats"><span><span className="like-dot"><Heart size={11} fill="currentColor" /></span>{post.likeCount || 0}{t((post.likeCount || 0) === 1 ? " réaction" : " réactions")}</span><button onClick={() => void openComments(post)}>{post.commentCount || 0}{t((post.commentCount || 0) === 1 ? " commentaire" : " commentaires")}</button></div>
             <div className="post-actions"><button className={post.likedByMe ? 'liked' : ''} onClick={() => void toggleLike(post)}><Heart size={18} fill={post.likedByMe ? 'currentColor' : 'none'} />{t(" J’aime")}</button><button onClick={() => void openComments(post)}><MessageCircle size={18} />{t(" Commenter")}</button><button onClick={() => void sharePost(post)}><Share2 size={17} />{t(" Partager")}</button></div>
             {commentsOpen === post.id && <div className="post-comments"><div className="comment-list">{(commentsByPost[post.id] || []).map((comment) => <div className="post-comment" key={comment.id}><span className="comment-avatar">{comment.author.slice(0, 1)}</span><p><strong>{comment.author}</strong>{comment.text}<time>{timeAgo(comment.createdAt, language)}</time></p></div>)}{commentsLoading[post.id] && !(commentsByPost[post.id] || []).length && <p className="no-comments">{t("Chargement des commentaires…")}</p>}{!commentsLoading[post.id] && !commentsErrors[post.id] && !(commentsByPost[post.id] || []).length && <p className="no-comments">{t("Pas encore de commentaire. Lance la conversation.")}</p>}{commentsErrors[post.id] && <p className="no-comments" role="status">{t(commentsErrors[post.id])}{t(" ")}<button type="button" onClick={() => void loadComments(post.id)}>{t("Réessayer")}</button></p>}</div><form className="comment-form" onSubmit={(event) => void submitComment(event, post.id)}><input value={commentDraft} onChange={(event) => setCommentDraft(event.target.value)} maxLength="500" placeholder={t("Écrire un commentaire…")} aria-label={t("Écrire un commentaire")} /><button type="submit" aria-label={t("Publier le commentaire")} disabled={!commentDraft.trim() || commentSubmitting}><Send size={16} /></button></form></div>}

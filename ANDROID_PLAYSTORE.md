@@ -1,13 +1,13 @@
 # Préparer Rinivo pour Google Play
 
-## État de compilation — 1 décembre 2026
+## État de compilation — 15 décembre 2026
 
-- Capacitor a compilé le site Vite et synchronisé les assets Android.
+- Capacitor a recompilé le site Vite et synchronisé les assets Android et iOS.
 - La cible Android est déjà `compileSdk 36` et `targetSdk 36`.
-- Gradle a généré un AAB release signé avec une clé d’envoi locale; `jarsigner` confirme que la signature est valide.
-- `VITE_API_BASE_URL` n’est pas renseignée dans `.env`. Le bundle doit être recompilé après le déploiement de l’API HTTPS Rinivo, sinon l’application Play ne pourra pas contacter le serveur.
-- La version Android est `1.0.6` (`versionCode 7`). Incrémenter le code de version à chaque mise à jour Play.
-- Le JDK 21 utilisé pour cette compilation est dans le dossier temporaire Windows; la compilation a laissé la configuration Java système inchangée.
+- Gradle a généré `app-release.apk` et `app-release.aab` signés pour la version `1.0.7` (`versionCode 8`). La signature APK v2 et le contenu du bundle ont été vérifiés.
+- `VITE_API_BASE_URL` pointe vers l’Edge Function HTTPS du projet Supabase Rinivo; le build Android inclut cette configuration et la vidéo de démonstration restaurée.
+- La compilation a utilisé JDK 21 portable dans le dossier temporaire Windows; elle n’a pas modifié la configuration Java système.
+- Aucun téléphone n’était connecté pendant cette compilation : l’installation et la vérification de l’interface sur appareil restent à faire.
 
 ## Signature locale
 
@@ -25,7 +25,7 @@ Le résultat se trouve dans `android/app/build/outputs/bundle/release/app-releas
 
 ## Avant la première soumission
 
-1. Déployer une API Rinivo stable en HTTPS, connectée au projet Supabase Rinivo, puis définir `VITE_API_BASE_URL` et `APP_ORIGINS` avec les domaines de production exacts.
+1. Garder l’API Rinivo HTTPS reliée au projet Supabase et `APP_ORIGINS` limité aux domaines de production exacts; le domaine `https://rinivo.vercel.app` a répondu correctement au contrôle CORS.
 2. Ajouter et publier une politique de confidentialité accessible par URL; renseigner la sécurité des données, la classification de contenu, la cible d’âge et les informations de la fiche Play.
 3. Créer l’application dans le compte Play Console du propriétaire, activer Play App Signing et envoyer le AAB signé dans une piste de test interne avant la production.
 4. Vérifier les parcours sur plusieurs comptes et appareils avant d’ouvrir la distribution.

@@ -515,6 +515,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .post-image-button { display: block; width: 100%; max-height: 630px; overflow: hidden; padding: 0; border: 0; background: #f0eee8; cursor: zoom-in; }
 .post-image-button img { display: block; width: 100%; max-height: 630px; object-fit: cover; }
 .post-video { display: block; width: 100%; max-height: 630px; background: #111; object-fit: contain; }
+.post-media-unavailable { display: grid; min-height: 150px; place-content: center; justify-items: center; gap: 10px; padding: 24px; color: #687066; background: #f0eee8; text-align: center; font-size: 13px; }
+.post-media-unavailable svg { color: #879083; }
 .compose-video-preview { display: block; width: 100%; max-height: 320px; border-radius: 9px; background: #111; object-fit: contain; }
 .post-stats { display: flex; justify-content: space-between; padding: 11px 17px 8px; color: #7c827a; font-size: 10px; }
 .post-stats > span { display: flex; align-items: center; gap: 5px; }

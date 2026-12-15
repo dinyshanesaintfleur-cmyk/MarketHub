@@ -27,9 +27,12 @@ Ce plan suppose **1 000 000 de personnes connectées au même moment** sur le fi
 
 Créer un environnement de préproduction distinct avec des comptes et données synthétiques. Faire monter les charges par paliers (1 000, 10 000, 50 000, 100 000, puis plus) et mesurer au minimum taux d'erreur, p95/p99, requêtes par seconde, reconnexions, temps d'attente DB, CPU, egress et facture projetée. Ne pas lancer ces tests sur la base de production. Le palier d'un million ne sera validé qu'après un essai dédié coordonné avec les fournisseurs concernés.
 
-## État
+## État au 15 décembre 2026
 
-La réduction du heartbeat et le build web sont réalisés localement. Aucun nouveau forfait, service, déploiement public ou test de charge n'a été lancé. **Rinivo n'est pas encore prêt ni dimensionné pour un million de connexions simultanées.**
+- Le site public est disponible sur `https://rinivo.vercel.app`; son API HTTPS répond depuis le projet Supabase `rmmpadzgkuizshobvshl` et indique utiliser PostgreSQL. Le précontrôle CORS accepte `https://rinivo.vercel.app`.
+- L'audit Supabase en lecture seule a confirmé les 12 tables attendues, RLS actif sur toutes, aucun accès direct aux tables privées pour `anon` et `authenticated`, et le rôle `markethub_runtime` sans privilèges superuser ni contournement RLS.
+- Les 62 contrôles fonctionnels locaux passent, dont messages chiffrés, publication/suppression de contenus, favoris et thème lié au compte. Ces tests locaux n'équivalent pas à une validation authentifiée sur tous les parcours de production.
+- Aucun test de charge réaliste n'a été exécuté et aucun fournisseur n'a confirmé la capacité cible. **La capacité d'un million de connexions simultanées n'est donc pas validée.**
 
 ## Références techniques
 

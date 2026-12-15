@@ -136,6 +136,17 @@ try {
   const seller = await register('seller', 'QA Seller');
   const outsider = await register('buyer', 'QA Outsider');
 
+  const buyerInitialSession = await request(buyer, '/api/session');
+  const blueTheme = await request(buyer, '/api/settings/theme', { method: 'POST', body: { theme: 'blue' } });
+  const buyerThemeAfterReload = await request(buyer, '/api/session');
+  const sellerThemeIsolation = await request(seller, '/api/session');
+  const classicTheme = await request(buyer, '/api/settings/theme', { method: 'POST', body: { theme: 'classic' } });
+  check('theme preference persists in the member account across session reloads',
+    buyerInitialSession.data.settings?.theme === 'classic' && blueTheme.status === 200
+    && buyerThemeAfterReload.data.settings?.theme === 'blue' && classicTheme.status === 200);
+  check('theme preference is isolated between member accounts',
+    sellerThemeIsolation.status === 200 && sellerThemeIsolation.data.settings?.theme === 'classic');
+
   const anonymousPost = await request(null, '/api/products', {
     method: 'POST',
     body: { title: 'Unauthorized product' },

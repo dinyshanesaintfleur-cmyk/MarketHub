@@ -286,6 +286,8 @@ const entries = [
   ['La vidéo doit durer au maximum 2 minutes.', 'The video must be no longer than 2 minutes.', '视频时长不能超过 2 分钟。'],
   ['Cette vidéo ne peut pas être lue. Essaie un autre fichier.', 'This video could not be read. Try another file.', '无法读取此视频，请尝试其他文件。'],
   ['Impossible de lire cette vidéo MP4.', 'This MP4 video could not be read.', '无法读取此 MP4 视频。'],
+  ['Cette vidéo n’est plus accessible pour le moment.', 'This video is temporarily unavailable.', '此视频暂时无法访问。'],
+  ['Cette image n’est plus accessible pour le moment.', 'This image is temporarily unavailable.', '此图片暂时无法访问。'],
   ['Ajoute une photo pour créer ta story.', 'Add a photo to create your story.', '请添加照片以创建快拍。'],
   ['Tes paramètres de confidentialité sont enregistrés.', 'Your privacy settings have been saved.', '隐私设置已保存。'],
   ['Tu es déconnecté.', 'You are logged out.', '你已退出登录。'],
