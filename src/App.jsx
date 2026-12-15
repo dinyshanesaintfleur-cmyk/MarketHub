@@ -1246,7 +1246,7 @@ export default function App() {
           </label>}
           <button className="header-message" onClick={openMessages} aria-label={t("Ouvrir les messages")}><MessageCircle size={16} /><span>{t("Messages")}</span></button>
           {user ? (
-            <button className="account-button" onClick={logout} title={t("Se déconnecter")}><span className="account-avatar"><UserRound size={15} /></span><span className="account-label">{user.displayName}</span><LogOut size={14} /></button>
+            <button type="button" className="account-button" onClick={() => void openMenuProfile()} aria-label={t("Ouvrir mon profil")} title={t("Ouvrir mon profil")}><span className="account-avatar"><UserRound size={15} /></span><span className="account-label">{user.displayName}</span></button>
           ) : (
             <button className="account-button" onClick={() => requireAccount('login')}><UserRound size={16} /><span>{t("Connexion")}</span></button>
           )}

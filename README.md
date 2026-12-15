@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-Le site s’ouvre sur `http://localhost:4175`. La commande démarre aussi l’API locale. Au premier lancement, Rinivo crée un secret local pour chiffrer les messages et une base SQLite dans `data/`. Les exemples de produits apparaissent uniquement dans cette base locale de développement.
+Le site s’ouvre sur `http://localhost:4175`. La commande démarre aussi l’API locale. Ce mode utilise toujours SQLite dans `data/` et ignore les identifiants Supabase présents dans `.env`, afin qu’un essai local n’écrive pas par accident dans la base hébergée. Pour tester volontairement avec Supabase, utilise `npm run dev:supabase`.
 
 ## Ce qui fonctionne dans cette version
 
@@ -44,7 +44,7 @@ npm run cap:ios
 
 Pour préparer une soumission Google Play, voir [ANDROID_PLAYSTORE.md](ANDROID_PLAYSTORE.md). Le bundle release doit être recompilé après configuration de l’API HTTPS de production.
 
-Pour une version native qui se connecte à un serveur public, définis `VITE_API_BASE_URL` avec son adresse HTTPS avant `npm run cap:sync`, et ajoute `capacitor://localhost` à `APP_ORIGINS` côté serveur. La compilation Android demande Android Studio et un SDK Android. La compilation et la signature iOS nécessitent macOS et Xcode. Un APK Android de débogage est compilé, mais n’a pas été installé sur un téléphone; l’application iOS n’a pas été compilée.
+Pour une version native qui se connecte au service public actuel, définis `VITE_API_BASE_URL` à `https://rmmpadzgkuizshobvshl.supabase.co/functions/v1/rinivo-api` avant `npm run cap:sync`. La version 1.0.8 (`versionCode 9`) a produit un APK signé et un AAB signé qui incluent cette URL; aucune installation sur téléphone n’a été confirmée. La compilation et la signature iOS nécessitent macOS et Xcode; l’application iOS n’a pas été compilée.
 
 ## Lancer un serveur de production
 
@@ -68,18 +68,18 @@ En production, les données structurées vont dans Supabase via `RINIVO_RUNTIME_
 
 Guide pratique détaillé : [SUPABASE_SETUP.md](SUPABASE_SETUP.md).
 
-Le projet Supabase **Rinivo** possède le schéma PostgreSQL et les données initiales de Rinivo (utilisateurs, produits, publications, abonnements, conversations, messages, etc.). Le code local utilise `DATABASE_URL` dans `.env`; vérifie `http://127.0.0.1:4174/api/health` pour confirmer que l’instance active répond avec `"database":"postgres"`.
+Le code local peut se connecter à Supabase en mode explicite; vérifie `http://127.0.0.1:4176/api/health` pour confirmer que l’instance active répond avec `"database":"postgres"`. Le site de cet aperçu est sur `http://localhost:4177`.
 
-Supabase héberge ici la base de données, pas l’ensemble des fichiers React/Node de Rinivo. Le site et l’API Express doivent aussi être déployés sur un hébergeur d’applications Node. L’APK mobile se compile à partir du code du projet et se connecte à l’URL HTTPS de cette API.
+Pour le site public, Vercel sert le frontend Vite et relaie `/api/*` vers la fonction Supabase Edge `rinivo-api`; Express dans `server/` sert au développement local et au déploiement auto-hébergé. Supabase héberge la base et cette fonction, pas les fichiers React de l’interface. L’application Android réutilise le frontend et appelle l’URL HTTPS de la fonction.
 
 Pour connecter l’instance locale sans exposer les identifiants :
 
 1. Dans le tableau de bord du projet Supabase **Rinivo**, ouvre **Connect** et choisis **Session pooler** pour le serveur Node persistant. Copie l’URI PostgreSQL et remplace son mot de passe indicatif par le mot de passe de la base.
 2. Ouvre le fichier local `.env` de Rinivo et renseigne `DATABASE_URL` avec cette URI. Ne la colle pas dans le code, dans une variable `VITE_...`, dans un ticket ou dans un chat. Le fichier `.env` est ignoré par Git.
-3. Démarre l’application avec `npm run dev`, puis ouvre `http://localhost:4174/api/health`. La réponse doit indiquer `"database":"postgres"`. Si elle indique `sqlite`, l’URI n’a pas été chargée; si le serveur refuse le démarrage, vérifie l’URI et le mot de passe sans les partager.
+3. Démarre l’aperçu Supabase avec `npm run dev:supabase`, puis ouvre `http://127.0.0.1:4176/api/health`. La réponse doit indiquer `"database":"postgres"`. Si elle indique `sqlite` ou si le serveur refuse de démarrer, vérifie l’URI, la référence du projet et l’état des migrations sans partager le mot de passe.
 4. Garde `MESSAGE_ENCRYPTION_KEY` identique dans chaque déploiement qui doit lire les mêmes messages chiffrés; conserve-la séparément et de façon sécurisée.
 
-Les changements de schéma doivent être conservés dans des migrations versionnées avant leur déploiement. Les migrations enregistrées sur Supabase créent le schéma Rinivo, les index de clés étrangères et la table des jetons de récupération. Les photos et vidéos sont encore enregistrées dans `data/uploads` sur le serveur : elles ne vont pas automatiquement dans Supabase et devront être transférées vers Supabase Storage avant un déploiement multi-serveurs. Ne migre pas de comptes ou de contenus sans décider séparément quelles données locales doivent être conservées.
+Les changements de schéma passent par les migrations versionnées de `supabase/migrations/`. La fonction Edge enregistre les nouveaux médias dans le bucket Supabase Storage privé `markethub-media` et renvoie des liens signés; les anciennes publications `/uploads/...` pointent encore vers des fichiers de l’ancien serveur et ne sont pas transférées automatiquement. Le serveur Express local garde ses fichiers dans `data/uploads`. Ne migre pas de comptes ou de contenus sans décider séparément quelles données locales doivent être conservées.
 
 ### Récupération de mot de passe
 

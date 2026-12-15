@@ -4,7 +4,7 @@ import { createPostgresDatabase } from '../server/postgres-database.js';
 
 const projectRef = process.env.RINIVO_SUPABASE_PROJECT_REF;
 const requiredTables = [
-  'users', 'sessions', 'password_reset_tokens', 'products', 'follows', 'product_favorites',
+  'users', 'sessions', 'password_reset_tokens', 'products', 'orders', 'follows', 'product_favorites',
   'conversations', 'messages', 'posts', 'post_likes', 'post_comments', 'stories',
 ];
 
@@ -38,8 +38,14 @@ try {
     ORDER BY c.relname
   `).all(requiredTables);
 
+  const tableNames = new Set(tables.map((table) => table.table_name));
+  const missingTables = requiredTables.filter((table) => !tableNames.has(table));
   const counts = {};
   for (const table of requiredTables) {
+    if (!tableNames.has(table)) {
+      counts[table] = null;
+      continue;
+    }
     const [{ n }] = await db.prepare(`SELECT COUNT(*) AS n FROM public.${table}`).all();
     counts[table] = n;
   }
@@ -49,7 +55,7 @@ try {
       COALESCE(bool_or(has_table_privilege('anon', format('public.%I', table_name), 'SELECT')), false) AS anon_can_read_private_tables,
       COALESCE(bool_or(has_table_privilege('authenticated', format('public.%I', table_name), 'SELECT')), false) AS authenticated_can_read_private_tables
     FROM unnest(?::text[]) AS t(table_name)
-  `).get(requiredTables);
+  `).get([...tableNames]);
 
   const auditRole = await db.prepare(`
     SELECT current_user AS role_name,
@@ -70,6 +76,11 @@ try {
       SELECT 1 FROM supabase_migrations.schema_migrations WHERE version = '20261204134542'
     ) AS recorded
   `).get();
+  const ordersMigrationRecorded = await db.prepare(`
+    SELECT EXISTS (
+      SELECT 1 FROM supabase_migrations.schema_migrations WHERE version = '20261210100000'
+    ) AS recorded
+  `).get();
   const tableOwners = await db.prepare(`
     SELECT tablename AS table_name, tableowner AS owner
     FROM pg_tables WHERE schemaname = 'public' AND tablename = ANY(?::text[])
@@ -79,7 +90,6 @@ try {
     SELECT to_regclass('supabase_migrations.schema_migrations') IS NOT NULL AS present
   `).get();
 
-  const tableNames = new Set(tables.map((table) => table.table_name));
   const allTablesPresent = requiredTables.every((table) => tableNames.has(table));
   const allRlsEnabled = allTablesPresent && tables.length === requiredTables.length
     && tables.every((table) => table.rls_enabled);
@@ -98,9 +108,9 @@ try {
       FROM pg_roles WHERE rolname = current_user
     `).get();
     for (const table of requiredTables) {
-      await runtimeDb.prepare(`SELECT COUNT(*) AS n FROM public.${table}`).get();
+      if (tableNames.has(table)) await runtimeDb.prepare(`SELECT COUNT(*) AS n FROM public.${table}`).get();
     }
-    runtimeTablesReadable = true;
+    runtimeTablesReadable = missingTables.length === 0;
   }
   const runtimeLeastPrivilege = Boolean(runtimeDatabaseUrl)
     && runtimeRole?.role_name === 'markethub_runtime'
@@ -111,10 +121,12 @@ try {
     tlsCertificateVerified: true,
     tablesPresent: allTablesPresent,
     tableCount: tables.length,
+    missingTables,
     allTablesHaveRls: allRlsEnabled,
     publicRolesCannotReadPrivateTables: noPublicTableReads,
     counts,
     migrationHistoryTablePresent: migrationTable.present,
+    ordersMigrationRecorded: Boolean(ordersMigrationRecorded?.recorded),
     auditRole: auditRole?.role_name,
     runtimeRole: runtimeRole?.role_name || null,
     runtimeRoleIsSuperuser: Boolean(runtimeRole?.is_superuser),

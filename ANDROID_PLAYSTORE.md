@@ -4,7 +4,7 @@
 
 - Capacitor a recompilé le site Vite et synchronisé les assets Android et iOS.
 - La cible Android est déjà `compileSdk 36` et `targetSdk 36`.
-- Gradle a généré `app-release.apk` et `app-release.aab` signés pour la version `1.0.7` (`versionCode 8`). La signature APK v2 et le contenu du bundle ont été vérifiés.
+- Gradle a généré `app-release.apk` et `app-release.aab` signés pour la version `1.0.8` (`versionCode 9`). La compilation a réussi avec JDK 21 portable.
 - `VITE_API_BASE_URL` pointe vers l’Edge Function HTTPS du projet Supabase Rinivo; le build Android inclut cette configuration et la vidéo de démonstration restaurée.
 - La compilation a utilisé JDK 21 portable dans le dossier temporaire Windows; elle n’a pas modifié la configuration Java système.
 - Aucun téléphone n’était connecté pendant cette compilation : l’installation et la vérification de l’interface sur appareil restent à faire.
@@ -21,7 +21,7 @@ cd android
 \.\gradlew.bat bundleRelease
 ```
 
-Le résultat se trouve dans `android/app/build/outputs/bundle/release/app-release.aab`. Google Play demande une nouvelle app qui cible au moins Android 16/API 36 depuis le 31 août 2026; la documentation est liée ci-dessous. Le AAB actuel est signé, mais il contient encore une URL API vide et ne doit pas être envoyé en test public avant une nouvelle compilation avec le backend opérationnel.
+Le résultat se trouve dans `android/app/build/outputs/bundle/release/app-release.aab`. Google Play demande une nouvelle app qui cible au moins Android 16/API 36 depuis le 31 août 2026; la documentation est liée ci-dessous. Le AAB actuel contient l’URL de la fonction Edge Supabase et est signé. Avant une distribution publique, il faut encore promouvoir le frontend correct sur `rinivo.vercel.app` et installer l’APK sur un téléphone pour vérifier le parcours complet.
 
 ## Avant la première soumission
 

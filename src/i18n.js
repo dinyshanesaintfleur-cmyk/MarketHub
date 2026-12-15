@@ -19,7 +19,7 @@ const entries = [
   ['Navigation principale', 'Main navigation', '主导航'], ['Fil d’actualité', 'News feed', '动态'],
   ['Marché', 'Marketplace', '市集'], ['Choisir le pays à explorer', 'Choose a country to explore', '选择要浏览的国家'],
   ['Ouvrir les messages', 'Open messages', '打开消息'], ['Messages', 'Messages', '消息'],
-  ['Se déconnecter', 'Log out', '退出登录'], ['Connexion', 'Log in', '登录'],
+  ['Se déconnecter', 'Log out', '退出登录'], ['Ouvrir mon profil', 'Open my profile', '打开我的个人资料'], ['Connexion', 'Log in', '登录'],
   ['Menu', 'Menu', '菜单'], ['Fermer le menu', 'Close menu', '关闭菜单'],
   ['Fermer le menu Rinivo', 'Close the Rinivo menu', '关闭 Rinivo 菜单'],
   ['Mon profil', 'My profile', '我的个人资料'], ['Bienvenue sur Rinivo', 'Welcome to Rinivo', '欢迎来到 Rinivo'],

@@ -1,19 +1,9 @@
 import 'dotenv/config';
 import { spawn } from 'node:child_process';
-import { assertSupabaseProjectRef } from './supabase-project-ref.mjs';
-
-const databaseUrl = process.env.RINIVO_RUNTIME_DATABASE_URL || process.env.DATABASE_URL || '';
-if (databaseUrl && process.env.RINIVO_SUPABASE_PROJECT_REF) {
-  try {
-    assertSupabaseProjectRef(databaseUrl, process.env.RINIVO_SUPABASE_PROJECT_REF);
-  } catch (error) {
-    process.stderr.write(`${error.message}\nRinivo development was not started.\n`);
-    process.exit(1);
-  }
-}
+import { createLocalDevelopmentEnvironment } from './dev-environment.mjs';
 
 const node = process.execPath;
-const env = { ...process.env, DATABASE_URL: databaseUrl, NODE_ENV: 'development' };
+const env = createLocalDevelopmentEnvironment(process.env);
 const children = [];
 let shuttingDown = false;
 
@@ -43,7 +33,8 @@ process.once('SIGINT', () => stop(0));
 process.once('SIGTERM', () => stop(0));
 
 const api = start(['server/index.js']);
-const expectedDatabase = databaseUrl ? 'postgres' : 'sqlite';
+const expectedDatabase = 'sqlite';
+process.stdout.write('Mode local SQLite. Pour utiliser Supabase explicitement, lance npm run dev:supabase.\n');
 let ready = false;
 let wrongDatabase = '';
 for (let attempt = 0; attempt < 50 && !ready && !shuttingDown; attempt += 1) {

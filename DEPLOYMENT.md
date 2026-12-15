@@ -4,7 +4,7 @@
 
 Le compte ouvert dans le tableau de bord est l’organisation `dinyshanesaintfleur-cmyk`. Le projet sélectionné est **Rinivo**, référence `rmmpadzgkuizshobvshl`, branche `main`. La configuration `.env` locale vise cette même référence.
 
-Le contrôle en lecture seule du 4 décembre 2026 a confirmé sur ce projet : 11 tables Rinivo, RLS activé sur toutes, aucun accès en lecture aux tables privées pour `anon` ou `authenticated`, rôle serveur `markethub_runtime` à privilèges restreints, ainsi que les quatre migrations versionnées. Données présentes : 13 utilisateurs, 6 produits, 6 publications, 4 stories, 2 conversations, 2 messages, 6 commentaires et 8 réactions. La base et les migrations sont donc déjà transférées dans le compte Diny Shane; ne rejoue pas le SQL initial ni le patch existant.
+La vérification en lecture seule du 15 décembre 2026 confirme les 13 tables requises, RLS actif, aucun accès en lecture aux tables privées pour `anon` ou `authenticated` et le rôle `markethub_runtime` sans privilèges d’administration. Les comptes et contenus n’ont pas été exportés dans cette passe.
 
 ## Render
 
@@ -14,15 +14,17 @@ Render est retiré du projet à la demande de l’utilisateur. Le dépôt ne con
 
 Le site public est `https://rinivo.vercel.app/`; il répondait HTTP 200 le 14 décembre 2026. Le fichier `vercel.json` configure le routage du site Vite : les appels `/api/*` passent par l’Edge Function `rinivo-api` du projet Supabase Rinivo et les autres routes reviennent vers `index.html` pour l’application React. Le navigateur garde ainsi la même origine pour l’interface et l’API, ce qui évite un proxy CORS côté client.
 
-La branche `rinivo-release` du dépôt GitHub Diny Shane déclenche les déploiements Vercel. L’origine `https://rinivo.vercel.app` est configurée côté API; le CORS du site et le parcours public de messages ont été vérifiés. La version web et la version Android partagent l’interface React, mais l’appareil Android n’a pas été testé dans cette passe. Aucune URL `louissaint...chatgpt.site` ne doit être utilisée. La configuration Vercel n’envoie ni clé privée ni variable serveur dans le navigateur.
+Le dépôt GitHub Diny Shane utilise la branche `main`; le commit `f9e5eab` a un contrôle Vercel « success ». Au 15 décembre 2026, `rinivo.vercel.app` sert pourtant un ancien bundle, et l’URL de la vidéo ajoutée répond par le HTML du site. L’API publique répond HTTP 200 sur `/api/health` et `/api/session`, mais cela ne confirme pas que le nouveau frontend est promu. Les URL uniques de déploiement affichent l’authentification Vercel dans les contrôles effectués. Aucune URL `louissaint...chatgpt.site` ne doit être utilisée.
 
-## Ce qui reste à transférer/déployer
+## État courant et blocages
 
 Supabase héberge la base, les migrations et la fonction Edge `rinivo-api`; Vercel sert le frontend web et relaie ses appels `/api/*` vers Supabase. Le serveur Express dans `server/` reste la version locale de référence et ne s’exécute pas sur Vercel.
 
-Les médias n’ont pas été déplacés vers Supabase Storage. Le contrôle de la base trouve 3 publications référençant `/uploads/...`; les fichiers sous `data/` contiennent 10 médias (environ 3,98 Mo). Les autres images ont des URL externes. Aucun bucket Storage Rinivo n’existe actuellement. Ne configure pas l’écriture anonyme dans Storage; l’upload de production doit passer par un serveur/fonction authentifié.
+La fonction Edge possède un chemin d’envoi authentifié vers le bucket Storage privé `markethub-media` et renvoie des URL signées pour les objets stockés. Les anciennes publications qui référencent `/uploads/...` pointent vers le disque de l’ancien serveur; elles ne sont pas migrées automatiquement. Les médias externes restent servis par leurs URL d’origine. L’état actuel du bucket n’a pas pu être relu via la connexion Supabase disponible. Ne configure pas d’écriture anonyme dans Storage.
 
-Pour publier sans Render, il reste à héberger le frontend statique ailleurs, porter les routes Express vers Supabase Edge Functions ou un autre hébergeur HTTPS, déplacer les médias avec des accès d’écriture protégés, puis mettre à jour l’URL API et reconstruire Android.
+Le frontend Vite et l’API Edge sont déjà configurés ensemble dans `vercel.json`; il reste à associer le dernier déploiement au domaine de production et à vérifier les médias sur l’URL publique. L’APK/AAB Android 1.0.8 (`versionCode 9`) sont compilés, mais aucune installation sur téléphone n’a été confirmée.
+
+Le démarrage Express sur la connexion Supabase locale s’arrête avec « missing required tables: orders »; la migration `20261210100000_rinivo_orders.sql` existe dans le dépôt. Le contrôle en lecture seule a été renforcé pour inclure cette table et signaler les tables manquantes. Le projet configuré `rmmpadzgkuizshobvshl` n’apparaît pas dans les projets accessibles par la connexion Supabase actuelle de Codex; aucune migration n’a été appliquée à un autre projet.
 
 ## Préparation d’un serveur Docker HTTPS
 
@@ -57,7 +59,7 @@ Vérifications locales effectuées le 5 décembre 2026 :
 - `npm run qa:core` : 39/39 parcours backend réussis sur une SQLite temporaire isolée. Ce résultat valide des règles applicatives, pas la capacité de la base Supabase en charge.
 - `npm run build` : compilation web réussie.
 
-Mise à jour du 14 décembre 2026 : `/api/health` a été testé en production et la vérification Supabase en lecture seule a confirmé les 12 tables, dont `product_favorites`, RLS activé, aucun accès de lecture des tables privées pour `anon`/`authenticated`, et un rôle `markethub_runtime` sans privilèges d’administration. Le site web public est donc en ligne; cela ne démontre ni un test complet sur téléphone ni une capacité à grande échelle. Aucun changement de forfait ni export de la base réelle n’a été effectué dans cette passe.
+Mise à jour du 15 décembre 2026 : la migration des commandes est appliquée et la vérification en lecture seule confirme 13 tables avec RLS; le rôle serveur limité peut les lire et les rôles publics n’ont pas accès aux tables privées. `/api/health` et `/api/session` répondent HTTP 200 en production. Le domaine sert encore le bundle ancien `index-OYt1WwXj.js`, tandis que le build local courant est `index-DhVnpjs0.js`; `/uploads/rinivo-sneaker-promo-18s.mp4` répond avec `text/html`. Le statut Vercel confirme un déploiement terminé, pas la promotion du bon build sur le domaine. Aucun test de charge, changement de forfait, export de la base réelle ou installation sur téléphone n’a été effectué dans cette passe.
 
 ## Récupération du compte par e-mail
 
@@ -73,7 +75,7 @@ Surveiller `/api/health` et les journaux de la fonction `rinivo-api` dans Supaba
 
 ## API d’inscription et de connexion
 
-Contrôle local du 5 décembre 2026 : `/api/health` répond sur `127.0.0.1:4174` avec `database=sqlite`; aucun site web local n’écoute sur le port Vite 4175. `VITE_API_BASE_URL` est vide dans l’environnement de build. Les appels d’inscription ont donc besoin soit du serveur Express local démarré pour le web de développement, soit d’une API HTTPS publique et d’un `VITE_API_BASE_URL` renseigné avant la compilation Android. L’accès Internet du téléphone ne peut pas remplacer ce serveur applicatif. Le message d’erreur de l’application indique désormais que l’API est injoignable ou que l’adresse manque, au lieu de conclure que le téléphone n’a pas Internet.
+Contrôle local du 15 décembre 2026 : `npm run dev` répond sur `127.0.0.1:4174` avec `database=sqlite` et Vite répond sur le port 4175. Ce mode local ignore désormais les identifiants Supabase; `npm run dev:supabase` sert à tester explicitement la base configurée. L’API publique répond, mais le domaine web sert encore l’ancien frontend.
 
 ## Hébergement envisagé pour une bêta
 
